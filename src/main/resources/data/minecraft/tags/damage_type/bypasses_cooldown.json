@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "traveler:fire_oil",
+    "traveler:follow_up",
+    "traveler:ranger_bleed",
+    "traveler:ranger_true_damage",
+    "traveler:ranger_arrow_rain"
+  ]
+}

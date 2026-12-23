@@ -1,0 +1,854 @@
+{
+  "schema": "art_vfx_v1",
+  "units": "model_units",
+  "units_per_block": 16,
+  "size_units_semantics": "mote visible maximum extent, excluding transparent PNG padding; preserve the alpha-bound aspect ratio",
+  "color_interpretation": "color_hex_is_final_rgb_override_not_texture_rgb_multiply",
+  "alpha_interpretation": "final_alpha_equals_texture_alpha_times_instance_alpha_divided_by_255",
+  "burst": {
+    "onset_seconds": 0.45,
+    "duration_seconds": 0.55,
+    "once": true,
+    "emission_center": [
+      0,
+      16,
+      0
+    ],
+    "follow_emitter_after_spawn": false,
+    "velocity_units": "model_units_per_second",
+    "instances": [
+      {
+        "position": [
+          1.41254,
+          24.75,
+          0.1407
+        ],
+        "velocity": [
+          1.67793,
+          11.85987,
+          0.16713
+        ],
+        "lifetime_seconds": 0.268,
+        "size_units": 0.387,
+        "color_hex": "#9b742e",
+        "alpha": 138
+      },
+      {
+        "position": [
+          -2.19247,
+          24.25,
+          0.76475
+        ],
+        "velocity": [
+          -2.44135,
+          11.14694,
+          0.85156
+        ],
+        "lifetime_seconds": 0.418,
+        "size_units": 0.406,
+        "color_hex": "#9b742e",
+        "alpha": 153
+      },
+      {
+        "position": [
+          0.72556,
+          23.75,
+          -1.55364
+        ],
+        "velocity": [
+          1.25715,
+          14.94105,
+          -2.69191
+        ],
+        "lifetime_seconds": 0.452,
+        "size_units": 0.532,
+        "color_hex": "#c59a45",
+        "alpha": 149
+      },
+      {
+        "position": [
+          1.63772,
+          23.25,
+          1.75784
+        ],
+        "velocity": [
+          2.0568,
+          10.19758,
+          2.20766
+        ],
+        "lifetime_seconds": 0.422,
+        "size_units": 0.596,
+        "color_hex": "#9b742e",
+        "alpha": 174
+      },
+      {
+        "position": [
+          -3.32214,
+          22.75,
+          -0.94188
+        ],
+        "velocity": [
+          -6.00272,
+          13.82965,
+          -1.70188
+        ],
+        "lifetime_seconds": 0.284,
+        "size_units": 0.347,
+        "color_hex": "#69501f",
+        "alpha": 185
+      },
+      {
+        "position": [
+          3.92352,
+          22.25,
+          -0.92006
+        ],
+        "velocity": [
+          7.13987,
+          12.70962,
+          -1.67428
+        ],
+        "lifetime_seconds": 0.307,
+        "size_units": 0.307,
+        "color_hex": "#c59a45",
+        "alpha": 169
+      },
+      {
+        "position": [
+          -2.33524,
+          21.75,
+          2.19176
+        ],
+        "velocity": [
+          -3.29488,
+          10.19268,
+          3.09244
+        ],
+        "lifetime_seconds": 0.285,
+        "size_units": 0.544,
+        "color_hex": "#9b742e",
+        "alpha": 187
+      },
+      {
+        "position": [
+          -1.33374,
+          21.25,
+          -2.72302
+        ],
+        "velocity": [
+          -2.87735,
+          13.32102,
+          -5.87454
+        ],
+        "lifetime_seconds": 0.319,
+        "size_units": 0.302,
+        "color_hex": "#69501f",
+        "alpha": 166
+      },
+      {
+        "position": [
+          3.88789,
+          20.75,
+          1.34988
+        ],
+        "velocity": [
+          6.27607,
+          9.42823,
+          2.17906
+        ],
+        "lifetime_seconds": 0.261,
+        "size_units": 0.35,
+        "color_hex": "#c59a45",
+        "alpha": 179
+      },
+      {
+        "position": [
+          -6.04431,
+          20.25,
+          0.54797
+        ],
+        "velocity": [
+          -7.76355,
+          7.09277,
+          0.70383
+        ],
+        "lifetime_seconds": 0.295,
+        "size_units": 0.616,
+        "color_hex": "#c59a45",
+        "alpha": 160
+      },
+      {
+        "position": [
+          3.36908,
+          19.75,
+          -2.47071
+        ],
+        "velocity": [
+          8.20393,
+          10.50419,
+          -6.01634
+        ],
+        "lifetime_seconds": 0.295,
+        "size_units": 0.605,
+        "color_hex": "#69501f",
+        "alpha": 144
+      },
+      {
+        "position": [
+          0.59599,
+          19.25,
+          3.23935
+        ],
+        "velocity": [
+          1.78089,
+          11.08376,
+          9.67955
+        ],
+        "lifetime_seconds": 0.315,
+        "size_units": 0.338,
+        "color_hex": "#c59a45",
+        "alpha": 146
+      },
+      {
+        "position": [
+          -4.49031,
+          18.75,
+          -1.9574
+        ],
+        "velocity": [
+          -9.52434,
+          6.83338,
+          -4.15181
+        ],
+        "lifetime_seconds": 0.286,
+        "size_units": 0.494,
+        "color_hex": "#c59a45",
+        "alpha": 135
+      },
+      {
+        "position": [
+          5.05578,
+          18.25,
+          -0.08458
+        ],
+        "velocity": [
+          9.4627,
+          5.75885,
+          -0.1583
+        ],
+        "lifetime_seconds": 0.5,
+        "size_units": 0.633,
+        "color_hex": "#69501f",
+        "alpha": 138
+      },
+      {
+        "position": [
+          -4.76384,
+          17.75,
+          2.20903
+        ],
+        "velocity": [
+          -11.41435,
+          5.2949,
+          5.29294
+        ],
+        "lifetime_seconds": 0.332,
+        "size_units": 0.357,
+        "color_hex": "#9b742e",
+        "alpha": 163
+      },
+      {
+        "position": [
+          0.37796,
+          17.25,
+          -3.10137
+        ],
+        "velocity": [
+          1.31966,
+          6.34647,
+          -10.8286
+        ],
+        "lifetime_seconds": 0.352,
+        "size_units": 0.459,
+        "color_hex": "#9b742e",
+        "alpha": 181
+      },
+      {
+        "position": [
+          3.40728,
+          16.75,
+          2.4632
+        ],
+        "velocity": [
+          10.77199,
+          3.85061,
+          7.78732
+        ],
+        "lifetime_seconds": 0.298,
+        "size_units": 0.497,
+        "color_hex": "#f1d28a",
+        "alpha": 155
+      },
+      {
+        "position": [
+          -5.57487,
+          16.25,
+          -0.44926
+        ],
+        "velocity": [
+          -9.21853,
+          2.13418,
+          -0.74288
+        ],
+        "lifetime_seconds": 0.369,
+        "size_units": 0.289,
+        "color_hex": "#c59a45",
+        "alpha": 172
+      },
+      {
+        "position": [
+          5.46241,
+          15.75,
+          -1.73455
+        ],
+        "velocity": [
+          10.95791,
+          1.04287,
+          -3.4796
+        ],
+        "lifetime_seconds": 0.322,
+        "size_units": 0.568,
+        "color_hex": "#69501f",
+        "alpha": 165
+      },
+      {
+        "position": [
+          -1.52242,
+          15.25,
+          3.6129
+        ],
+        "velocity": [
+          -4.28081,
+          -0.17899,
+          10.15891
+        ],
+        "lifetime_seconds": 0.418,
+        "size_units": 0.45,
+        "color_hex": "#9b742e",
+        "alpha": 155
+      },
+      {
+        "position": [
+          -2.80464,
+          14.75,
+          -3.37705
+        ],
+        "velocity": [
+          -7.88778,
+          -1.67831,
+          -9.49763
+        ],
+        "lifetime_seconds": 0.325,
+        "size_units": 0.378,
+        "color_hex": "#9b742e",
+        "alpha": 162
+      },
+      {
+        "position": [
+          5.44966,
+          14.25,
+          1.16291
+        ],
+        "velocity": [
+          8.41309,
+          -1.06517,
+          1.79529
+        ],
+        "lifetime_seconds": 0.376,
+        "size_units": 0.491,
+        "color_hex": "#9b742e",
+        "alpha": 163
+      },
+      {
+        "position": [
+          -4.75824,
+          13.75,
+          1.39254
+        ],
+        "velocity": [
+          -8.74521,
+          -2.70367,
+          2.55937
+        ],
+        "lifetime_seconds": 0.349,
+        "size_units": 0.557,
+        "color_hex": "#69501f",
+        "alpha": 139
+      },
+      {
+        "position": [
+          2.3299,
+          13.25,
+          -2.95911
+        ],
+        "velocity": [
+          6.8923,
+          -7.09578,
+          -8.75365
+        ],
+        "lifetime_seconds": 0.328,
+        "size_units": 0.386,
+        "color_hex": "#c59a45",
+        "alpha": 150
+      },
+      {
+        "position": [
+          1.77898,
+          12.75,
+          3.38743
+        ],
+        "velocity": [
+          3.58841,
+          -4.85403,
+          6.83282
+        ],
+        "lifetime_seconds": 0.259,
+        "size_units": 0.577,
+        "color_hex": "#c59a45",
+        "alpha": 178
+      },
+      {
+        "position": [
+          -5.073,
+          12.25,
+          -1.70473
+        ],
+        "velocity": [
+          -8.29591,
+          -5.05963,
+          -2.78776
+        ],
+        "lifetime_seconds": 0.428,
+        "size_units": 0.607,
+        "color_hex": "#9b742e",
+        "alpha": 163
+      },
+      {
+        "position": [
+          4.48858,
+          11.75,
+          -0.7657
+        ],
+        "velocity": [
+          8.66721,
+          -6.22877,
+          -1.47852
+        ],
+        "lifetime_seconds": 0.475,
+        "size_units": 0.418,
+        "color_hex": "#9b742e",
+        "alpha": 168
+      },
+      {
+        "position": [
+          -2.74906,
+          11.25,
+          2.24226
+        ],
+        "velocity": [
+          -5.83363,
+          -8.3541,
+          4.75818
+        ],
+        "lifetime_seconds": 0.397,
+        "size_units": 0.52,
+        "color_hex": "#9b742e",
+        "alpha": 185
+      },
+      {
+        "position": [
+          -0.67296,
+          10.75,
+          -2.727
+        ],
+        "velocity": [
+          -1.49434,
+          -9.86845,
+          -6.05543
+        ],
+        "lifetime_seconds": 0.395,
+        "size_units": 0.28,
+        "color_hex": "#c59a45",
+        "alpha": 135
+      },
+      {
+        "position": [
+          4.12234,
+          10.25,
+          1.69897
+        ],
+        "velocity": [
+          6.19486,
+          -7.11179,
+          2.55314
+        ],
+        "lifetime_seconds": 0.459,
+        "size_units": 0.34,
+        "color_hex": "#c59a45",
+        "alpha": 140
+      },
+      {
+        "position": [
+          -4.18956,
+          9.75,
+          0.1685
+        ],
+        "velocity": [
+          -5.14427,
+          -6.13239,
+          0.20689
+        ],
+        "lifetime_seconds": 0.447,
+        "size_units": 0.497,
+        "color_hex": "#69501f",
+        "alpha": 178
+      },
+      {
+        "position": [
+          2.95635,
+          9.25,
+          -1.79247
+        ],
+        "velocity": [
+          5.62189,
+          -10.76427,
+          -3.40861
+        ],
+        "lifetime_seconds": 0.475,
+        "size_units": 0.457,
+        "color_hex": "#9b742e",
+        "alpha": 155
+      },
+      {
+        "position": [
+          -0.07267,
+          8.75,
+          1.89368
+        ],
+        "velocity": [
+          -0.13118,
+          -11.64528,
+          3.41838
+        ],
+        "lifetime_seconds": 0.254,
+        "size_units": 0.419,
+        "color_hex": "#c59a45",
+        "alpha": 148
+      },
+      {
+        "position": [
+          -2.04135,
+          8.25,
+          -1.35967
+        ],
+        "velocity": [
+          -3.18258,
+          -10.28085,
+          -2.1198
+        ],
+        "lifetime_seconds": 0.382,
+        "size_units": 0.429,
+        "color_hex": "#69501f",
+        "alpha": 189
+      },
+      {
+        "position": [
+          2.62704,
+          7.75,
+          0.15212
+        ],
+        "velocity": [
+          3.72352,
+          -10.6916,
+          0.21562
+        ],
+        "lifetime_seconds": 0.405,
+        "size_units": 0.479,
+        "color_hex": "#69501f",
+        "alpha": 166
+      },
+      {
+        "position": [
+          -1.10365,
+          7.25,
+          0.54441
+        ],
+        "velocity": [
+          -1.69946,
+          -12.23751,
+          0.83831
+        ],
+        "lifetime_seconds": 0.266,
+        "size_units": 0.374,
+        "color_hex": "#c59a45",
+        "alpha": 166
+      }
+    ]
+  },
+  "motes": {
+    "buff_duration_seconds": 15,
+    "time_origin": "buff_start",
+    "anchor": "actual_weapon_grip_or_blade_root",
+    "offset_space": "weapon_local_dominant_hand_grip_frame",
+    "offset_axes": {
+      "+Y": "weapon_long_axis_from_grip_toward_blade_root",
+      "+Z": "blade_broad_face_normal_rotating_with_dominant_hand_grip",
+      "+X": "weapon_side_axis_cross_positive_Y_positive_Z",
+      "handedness": "right_handed_X_cross_Y_equals_Z"
+    },
+    "bursts": [
+      {
+        "time_seconds": 0.8,
+        "offset": [
+          -0.968,
+          5.757,
+          -0.285
+        ],
+        "lifetime_seconds": 0.289,
+        "size_units": 0.356,
+        "color_hex": "#c59a45",
+        "alpha": 98
+      },
+      {
+        "time_seconds": 1.72,
+        "offset": [
+          0.242,
+          5.209,
+          -0.83
+        ],
+        "lifetime_seconds": 0.283,
+        "size_units": 0.305,
+        "color_hex": "#9b742e",
+        "alpha": 115
+      },
+      {
+        "time_seconds": 2.78,
+        "offset": [
+          0.805,
+          4.645,
+          0.517
+        ],
+        "lifetime_seconds": 0.358,
+        "size_units": 0.384,
+        "color_hex": "#9b742e",
+        "alpha": 87
+      },
+      {
+        "time_seconds": 3.63,
+        "offset": [
+          0.662,
+          3.095,
+          -0.382
+        ],
+        "lifetime_seconds": 0.385,
+        "size_units": 0.392,
+        "color_hex": "#c59a45",
+        "alpha": 98
+      },
+      {
+        "time_seconds": 4.83,
+        "offset": [
+          0.151,
+          4.825,
+          0.839
+        ],
+        "lifetime_seconds": 0.414,
+        "size_units": 0.529,
+        "color_hex": "#9b742e",
+        "alpha": 102
+      },
+      {
+        "time_seconds": 5.68,
+        "offset": [
+          0.783,
+          3.579,
+          -0.344
+        ],
+        "lifetime_seconds": 0.343,
+        "size_units": 0.346,
+        "color_hex": "#9b742e",
+        "alpha": 101
+      },
+      {
+        "time_seconds": 6.82,
+        "offset": [
+          0.965,
+          3.379,
+          0.928
+        ],
+        "lifetime_seconds": 0.347,
+        "size_units": 0.376,
+        "color_hex": "#c59a45",
+        "alpha": 86
+      },
+      {
+        "time_seconds": 7.65,
+        "offset": [
+          0.238,
+          3.636,
+          0.224
+        ],
+        "lifetime_seconds": 0.273,
+        "size_units": 0.313,
+        "color_hex": "#9b742e",
+        "alpha": 128
+      },
+      {
+        "time_seconds": 8.78,
+        "offset": [
+          0.186,
+          4.926,
+          0.77
+        ],
+        "lifetime_seconds": 0.329,
+        "size_units": 0.515,
+        "color_hex": "#9b742e",
+        "alpha": 122
+      },
+      {
+        "time_seconds": 9.67,
+        "offset": [
+          -0.542,
+          6.01,
+          0.706
+        ],
+        "lifetime_seconds": 0.395,
+        "size_units": 0.446,
+        "color_hex": "#c59a45",
+        "alpha": 100
+      },
+      {
+        "time_seconds": 10.86,
+        "offset": [
+          -0.572,
+          0.269,
+          -0.106
+        ],
+        "lifetime_seconds": 0.27,
+        "size_units": 0.434,
+        "color_hex": "#9b742e",
+        "alpha": 109
+      },
+      {
+        "time_seconds": 11.72,
+        "offset": [
+          -0.664,
+          1.777,
+          -0.531
+        ],
+        "lifetime_seconds": 0.354,
+        "size_units": 0.467,
+        "color_hex": "#9b742e",
+        "alpha": 87
+      },
+      {
+        "time_seconds": 12.82,
+        "offset": [
+          -0.119,
+          3.338,
+          -0.12
+        ],
+        "lifetime_seconds": 0.44,
+        "size_units": 0.481,
+        "color_hex": "#c59a45",
+        "alpha": 121
+      },
+      {
+        "time_seconds": 13.66,
+        "offset": [
+          0.052,
+          0.692,
+          0.019
+        ],
+        "lifetime_seconds": 0.279,
+        "size_units": 0.467,
+        "color_hex": "#9b742e",
+        "alpha": 128
+      },
+      {
+        "time_seconds": 14.61,
+        "offset": [
+          0.61,
+          5.299,
+          0.358
+        ],
+        "lifetime_seconds": 0.266,
+        "size_units": 0.348,
+        "color_hex": "#9b742e",
+        "alpha": 122
+      }
+    ]
+  },
+  "trail": {
+    "duration_seconds": 0.12,
+    "frame_count": 6,
+    "trigger": "actual_attack_while_buff_active"
+  },
+  "cdr_flash": {
+    "duration_seconds": 0.16,
+    "frame_count": 8,
+    "size_blocks": 0.28,
+    "size_blocks_semantics": "visible extent of the union of nontransparent frame pixels, excluding frame padding",
+    "anchor_offset_weapon_units": [2, 2.6, 1],
+    "anchor_note": "grip_to_guard_outer_surface; +Y follows weapon long axis; avoids burying the flash inside the fist",
+    "trigger": "confirmed_positive_cooldown_reduction_only"
+  },
+  "textures": {
+    "mote": {
+      "file": "grandmaster_mote.png",
+      "frame_size_px": [
+        16,
+        16
+      ],
+      "frame_count": 1,
+      "filter": "nearest"
+    },
+    "burst": {
+      "file": "grandmaster_burst.png",
+      "frame_size_px": [
+        64,
+        64
+      ],
+      "frame_count": 8,
+      "layout": "horizontal",
+      "duration_seconds": 0.55,
+      "optional_2d_reference": true,
+      "final_frame_transparent": true,
+      "filter": "nearest"
+    },
+    "trail": {
+      "file": "grandmaster_trail.png",
+      "frame_size_px": [
+        64,
+        64
+      ],
+      "frame_count": 6,
+      "layout": "horizontal",
+      "duration_seconds": 0.12,
+      "final_frame_transparent": true,
+      "filter": "nearest"
+    },
+    "cdr_flash": {
+      "file": "grandmaster_cdr_flash.png",
+      "frame_size_px": [
+        32,
+        32
+      ],
+      "frame_count": 8,
+      "layout": "horizontal",
+      "duration_seconds": 0.16,
+      "final_frame_transparent": true,
+      "filter": "nearest"
+    }
+  }
+}

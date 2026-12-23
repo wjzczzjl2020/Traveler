@@ -1,0 +1,153 @@
+{
+  "asset": "traveler_war_stomp_low_dust",
+  "type": "pure_numeric_art_distribution",
+  "texture": "war_stomp_puff.png",
+  "texture_frame": 0,
+  "source": "../原始工程/traveler_war_stomp_fx.bbmodel",
+  "time_origin": "落脚时刻0.30秒；以下spawn_age_seconds从落脚开始计算",
+  "placement": "以本次落脚点为原点，跟随war_stomp_effects.json的分段波前半径；方向-Z，+Y向上",
+  "height_origin_units": 0.25,
+  "rise_units_per_second": 2.5,
+  "visible_size_rule": "size_units为带透明留白的卡片边长；保持最近邻，淡出通过缩小与贴图透明度表现",
+  "scale_envelope": "出生前和寿命结束为0；寿命内为min(1,age/0.025)*(1-0.6*age/lifetime)",
+  "radius_rule": "当前效果年龄的波前半径减radial_backoff_units",
+  "authoring_geometry": "每个尘团两张交叉直立卡片；单张卡片只保留一个双面材质面，避免反向重影",
+  "instances": [
+    {
+      "id": 0,
+      "angle_degrees": -48.0,
+      "spawn_age_seconds": 0.02,
+      "lifetime_seconds": 0.3,
+      "size_units": [
+        7.0,
+        4.5
+      ],
+      "radial_backoff_units": 0.0
+    },
+    {
+      "id": 1,
+      "angle_degrees": -39.2727,
+      "spawn_age_seconds": 0.04,
+      "lifetime_seconds": 0.32,
+      "size_units": [
+        7.7,
+        4.9
+      ],
+      "radial_backoff_units": 1.166666667
+    },
+    {
+      "id": 2,
+      "angle_degrees": -30.5455,
+      "spawn_age_seconds": 0.06,
+      "lifetime_seconds": 0.34,
+      "size_units": [
+        8.4,
+        4.5
+      ],
+      "radial_backoff_units": 2.333333333
+    },
+    {
+      "id": 3,
+      "angle_degrees": -21.8182,
+      "spawn_age_seconds": 0.08,
+      "lifetime_seconds": 0.3,
+      "size_units": [
+        7.0,
+        4.9
+      ],
+      "radial_backoff_units": 0.0
+    },
+    {
+      "id": 4,
+      "angle_degrees": -13.0909,
+      "spawn_age_seconds": 0.02,
+      "lifetime_seconds": 0.32,
+      "size_units": [
+        7.7,
+        4.5
+      ],
+      "radial_backoff_units": 1.166666667
+    },
+    {
+      "id": 5,
+      "angle_degrees": -4.3636,
+      "spawn_age_seconds": 0.04,
+      "lifetime_seconds": 0.34,
+      "size_units": [
+        8.4,
+        4.9
+      ],
+      "radial_backoff_units": 2.333333333
+    },
+    {
+      "id": 6,
+      "angle_degrees": 4.3636,
+      "spawn_age_seconds": 0.06,
+      "lifetime_seconds": 0.3,
+      "size_units": [
+        7.0,
+        4.5
+      ],
+      "radial_backoff_units": 0.0
+    },
+    {
+      "id": 7,
+      "angle_degrees": 13.0909,
+      "spawn_age_seconds": 0.08,
+      "lifetime_seconds": 0.32,
+      "size_units": [
+        7.7,
+        4.9
+      ],
+      "radial_backoff_units": 1.166666667
+    },
+    {
+      "id": 8,
+      "angle_degrees": 21.8182,
+      "spawn_age_seconds": 0.02,
+      "lifetime_seconds": 0.34,
+      "size_units": [
+        8.4,
+        4.5
+      ],
+      "radial_backoff_units": 2.333333333
+    },
+    {
+      "id": 9,
+      "angle_degrees": 30.5455,
+      "spawn_age_seconds": 0.04,
+      "lifetime_seconds": 0.3,
+      "size_units": [
+        7.0,
+        4.9
+      ],
+      "radial_backoff_units": 0.0
+    },
+    {
+      "id": 10,
+      "angle_degrees": 39.2727,
+      "spawn_age_seconds": 0.06,
+      "lifetime_seconds": 0.32,
+      "size_units": [
+        7.7,
+        4.5
+      ],
+      "radial_backoff_units": 1.166666667
+    },
+    {
+      "id": 11,
+      "angle_degrees": 48.0,
+      "spawn_age_seconds": 0.08,
+      "lifetime_seconds": 0.34,
+      "size_units": [
+        8.4,
+        4.9
+      ],
+      "radial_backoff_units": 2.333333333
+    }
+  ],
+  "runtime_integration": {
+    "coordinate_rule": "This distribution is already relative to the right-foot landing anchor; debris positions in war_stomp_effects.json instead include the character-local impact origin.",
+    "source_texture_frame": 0
+  }
+}

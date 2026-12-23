@@ -1,0 +1,38 @@
+{
+  "brutal_heavy_cut": {
+    "subtitle": "subtitles.traveler.brutal_heavy_cut",
+    "sounds": ["traveler:brutal_heavy_cut"]
+  },
+  "brutal_bone_crack": {
+    "subtitle": "subtitles.traveler.brutal_bone_crack",
+    "sounds": ["traveler:brutal_bone_crack"]
+  },
+  "armor_break_crack": {
+    "subtitle": "subtitles.traveler.armor_break_crack",
+    "sounds": ["traveler:armor_break_crack"]
+  },
+  "grandmaster_metal_resonance": {
+    "subtitle": "subtitles.traveler.grandmaster_metal_resonance",
+    "sounds": ["traveler:grandmaster_metal_resonance"]
+  },
+  "war_stomp_impact": {
+    "subtitle": "subtitles.traveler.war_stomp_impact",
+    "sounds": ["traveler:war_stomp_impact"]
+  },
+  "war_stomp_earth_rumble": {
+    "subtitle": "subtitles.traveler.war_stomp_earth_rumble",
+    "sounds": ["traveler:war_stomp_earth_rumble"]
+  },
+  "earthshatter_takeoff": {
+    "subtitle": "subtitles.traveler.earthshatter_takeoff",
+    "sounds": ["traveler:earthshatter_takeoff"]
+  },
+  "earthshatter_impact": {
+    "subtitle": "subtitles.traveler.earthshatter_impact",
+    "sounds": ["traveler:earthshatter_impact"]
+  },
+  "earthshatter_earth_crack": {
+    "subtitle": "subtitles.traveler.earthshatter_earth_crack",
+    "sounds": ["traveler:earthshatter_earth_crack"]
+  }
+}

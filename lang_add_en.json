@@ -1,0 +1,86 @@
+{
+  "gui.traveler.profession.fire_mage": "Fire Mage",
+  "gui.traveler.profession.fire_mage.hint": "Ranged burst caster built around Burn and detonation. Levels 1-16, the basic Fire Bolt, Burn and Ember Leech are implemented; actives arrive stage by stage. Free to choose, permanent once confirmed.",
+  "gui.traveler.skills.fire_mage.cost": "Mana %1$s · Cooldown %2$s s",
+  "gui.traveler.skills.fire_mage.ultimate": "Ultimate",
+  "gui.traveler.skills.fire_mage.footer": "Fire Mage · Auto-cast · Preferred range 12-18 blocks",
+  "gui.traveler.skills.fire_mage.pending": "Active not yet implemented",
+  "gui.traveler.skills.fire_mage.pending_passive": "Passive not yet implemented",
+  "gui.traveler.skills.fire_mage.ready": "Ready",
+  "gui.traveler.skills.fire_mage.enabled": "Enabled",
+  "gui.traveler.skills.fire_mage.insufficient": "Not enough mana",
+  "gui.traveler.skills.fire_mage.cooldown": "Cooldown %1$s s",
+  "gui.traveler.skills.fire_mage.burn": "Current target burn: %1$s stacks",
+
+  "gui.traveler.skills.fire_mage.burn.title": "Burn",
+  "gui.traveler.skills.fire_mage.burn.summary": "8% per stack per second · 6 s · 5 stacks",
+  "gui.traveler.skills.fire_mage.burn.hint": "Tracked per caster. Each stack deals 8% of spell power per second for 6 seconds, up to 5 stacks. New stacks refresh the whole duration but keep the next pulse timing.",
+
+  "gui.traveler.skills.fire_mage.fireball.title": "Fireball",
+  "gui.traveler.skills.fire_mage.fireball.hint": "Hurl a fireball that explodes on impact. The direct target takes 200% and gains 2 burn stacks; other enemies within 3 blocks take 140% and gain 1 stack. The direct target is counted once.",
+
+  "gui.traveler.skills.fire_mage.ember_leech.title": "Ember Leech",
+  "gui.traveler.skills.fire_mage.ember_leech.summary": "Bolt restores 3 mana · 2 s cooldown",
+  "gui.traveler.skills.fire_mage.ember_leech.hint": "When Fire Bolt hits an enemy that already carries your burn and deals real health loss, restore 3 mana. Internal cooldown 2 seconds.",
+
+  "gui.traveler.skills.fire_mage.combustion.title": "Combustion",
+  "gui.traveler.skills.fire_mage.combustion.summary": "Bigger fireball radius and splash",
+  "gui.traveler.skills.fire_mage.combustion.hint": "Fireball blast radius grows from 3 to 4 blocks and splash damage from 140% to 170%.",
+
+  "gui.traveler.skills.fire_mage.heart_of_fire.title": "Heart of Fire",
+  "gui.traveler.skills.fire_mage.heart_of_fire.summary": "+15% direct spell damage at high mana",
+  "gui.traveler.skills.fire_mage.heart_of_fire.hint": "While mana is above 70%, direct spell damage is increased by 15%. Checked before the cast cost; burn damage over time is unaffected.",
+
+  "gui.traveler.skills.fire_mage.flame_wave.title": "Flame Wave",
+  "gui.traveler.skills.fire_mage.flame_wave.hint": "Push a 100° fan of fire 10 blocks forward. Each target takes 180% and gains 2 burn stacks, plus 1 more if it already carries your burn. No knockback or slow.",
+
+  "gui.traveler.skills.fire_mage.flame_spread.title": "Flame Spread",
+  "gui.traveler.skills.fire_mage.flame_spread.summary": "Burning deaths spread to nearby enemies",
+  "gui.traveler.skills.fire_mage.flame_spread.hint": "When an enemy carrying your burn dies, other legal enemies within 4 blocks gain 2 burn stacks. Each corpse triggers once per mage.",
+
+  "gui.traveler.skills.fire_mage.high_temperature.title": "High Temperature",
+  "gui.traveler.skills.fire_mage.high_temperature.summary": "Burn lasts 8 s · 10% per stack",
+  "gui.traveler.skills.fire_mage.high_temperature.hint": "Burn duration extends from 6 to 8 seconds and each stack deals 10% instead of 8% per second.",
+
+  "gui.traveler.skills.fire_mage.ignite.title": "Ignite",
+  "gui.traveler.skills.fire_mage.ignite.hint": "Detonate enemies within 5 blocks of the chosen target. Base 160%; each of your burn stacks adds 50%, reaching 160%-410% at 0-5 stacks. A full-stack target also releases a 100% blast into enemies within 3 blocks; each enemy takes at most 3 neighbour blasts per cast.",
+
+  "gui.traveler.skills.fire_mage.flammable.title": "Flammable",
+  "gui.traveler.skills.fire_mage.flammable.summary": "Bolt adds 1 stack · wave widens to 120°",
+  "gui.traveler.skills.fire_mage.flammable.hint": "Fire Bolt applies 1 burn stack on hit; Flame Wave widens from 100° to 120°.",
+
+  "gui.traveler.skills.fire_mage.afterburn.title": "Afterburn",
+  "gui.traveler.skills.fire_mage.afterburn.summary": "Full-stack detonation reignites 2 stacks",
+  "gui.traveler.skills.fire_mage.afterburn.hint": "After Ignite detonates a full-stack target, surviving detonated enemies gain 2 burn stacks again.",
+
+  "gui.traveler.skills.fire_mage.firestorm.title": "Firestorm",
+  "gui.traveler.skills.fire_mage.firestorm.hint": "Send out an 8-block-tall spinning fire tornado for 8 seconds. Pull radius 7, damage radius 4, 100% per second plus 1 stack, ending in a 200% blast. Bosses are never moved.",
+
+  "gui.traveler.skills.fire_mage.consuming_flames.title": "Consuming Flames",
+  "gui.traveler.skills.fire_mage.consuming_flames.summary": "Burning deaths restore 6 mana",
+  "gui.traveler.skills.fire_mage.consuming_flames.hint": "When an enemy carrying your burn dies, restore 6 mana, at most twice per second. After 30 mana in one cycle the passive pauses for 8 seconds; leaving combat clears the partial tally.",
+
+  "gui.traveler.skills.fire_mage.meteor_rain.title": "Meteor Rain",
+  "gui.traveler.skills.fire_mage.meteor_rain.hint": "Bombard a 7-block radius for 5 seconds: 4 meteors per second, 20 total. Each deals 80%, adds 1 burn stack and has a 2.5-block radius. Each enemy takes at most 2 per second and 10 overall. The zone is fixed once opened.",
+
+  "gui.traveler.skills.fire_mage.chain_reaction.title": "Chain Reaction",
+  "gui.traveler.skills.fire_mage.chain_reaction.summary": "Burning deaths chain-explode",
+  "gui.traveler.skills.fire_mage.chain_reaction.hint": "When an enemy at full burn stacks dies, it explodes for 120% within 4 blocks and adds 1 burn stack. The first blast is round 1, up to 3 rounds, each enemy at most twice per round.",
+
+  "gui.traveler.skills.fire_mage.molten_core.title": "Molten Core",
+  "gui.traveler.skills.fire_mage.molten_core.summary": "Fireball splits into 3 embers",
+  "gui.traveler.skills.fire_mage.molten_core.hint": "After a fireball explodes, split into 3 small fireballs that seek other enemies within 8 blocks. Each deals 70%, has a 1.5-block radius and adds 1 burn stack. Split fireballs never split again.",
+
+  "gui.traveler.skills.fire_mage.fire_lord.title": "Fire Lord",
+  "gui.traveler.skills.fire_mage.fire_lord.summary": "3 Heat charges empower the next fireball",
+  "gui.traveler.skills.fire_mage.fire_lord.hint": "Detonating a full-stack target grants 1 Heat, at most 1 per cast and 3 total. At 3 charges the next fireball becomes a free Greater Fireball: 450%/300%, 6-block radius, 5 splits, then Heat is cleared.",
+
+  "gui.traveler.skills.fire_mage.sunfall.title": "Sunfall",
+  "gui.traveler.skills.fire_mage.sunfall.hint": "After a 3-second charge, drop an 8-block sun on the chosen area. Enemies within 5 blocks take 1200%, those within 5-12 blocks take 800%, once per enemy by zone. Consumes all your burn stacks, each adding 100%. No neighbour blasts or reignite.",
+
+  "effect.traveler.burn": "Burn",
+  "message.traveler.burn.no_target": "Aim at a recruited Fire Mage that has locked onto a target in combat.",
+  "message.traveler.burn.invalid": "Cannot apply burn: invalid target or mage state.",
+  "message.traveler.burn.applied": "Applied burn to %1$s, now %2$s stacks.",
+  "message.traveler.burn.cleared": "Cleared burn from %1$s."
+}

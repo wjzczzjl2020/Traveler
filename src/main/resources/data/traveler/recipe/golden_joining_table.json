@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPP",
+    "S S"
+  ],
+  "key": {
+    "P": {"item": "minecraft:oak_planks"},
+    "S": {"item": "minecraft:stick"}
+  },
+  "result": {
+    "id": "traveler:golden_joining_table",
+    "count": 2
+  }
+}

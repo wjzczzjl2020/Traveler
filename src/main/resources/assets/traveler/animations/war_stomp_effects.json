@@ -1,0 +1,816 @@
+{
+  "schema_version": "1.0.0",
+  "skill_id": "war_stomp",
+  "display_name": "战争践踏",
+  "resource_kind": "editable_pixel_art_and_pure_distribution_data",
+  "runtime_code_included": false,
+  "units": 16,
+  "units_per_block": 16,
+  "fan_angle_degrees": 100,
+  "radius_units": 80.0,
+  "origin": [
+    -1.9,
+    0.12,
+    -1.1
+  ],
+  "onset_seconds": 0.3,
+  "duration_seconds": 0.55,
+  "coordinate_system": {
+    "facing": [
+      0,
+      0,
+      -1
+    ],
+    "up": [
+      0,
+      1,
+      0
+    ],
+    "ground_plane": "XZ",
+    "origin_definition": "Right-foot landing point in character-local model units.",
+    "angle_zero": [
+      0,
+      0,
+      -1
+    ],
+    "angle_positive_towards": [
+      1,
+      0,
+      0
+    ],
+    "pixel_origin": [
+      64,
+      64
+    ],
+    "pixel_coordinate_convention": "Integer pixel-center indices; pixel [64,64] is the landing origin.",
+    "world_units_per_pixel": 1.354166667,
+    "pixel_to_local_units": {
+      "x_scale": 1.354166667,
+      "z_scale": 1.354166667,
+      "x_index_offset": -64,
+      "z_index_offset": -64
+    },
+    "texture_top_direction": [
+      0,
+      0,
+      -1
+    ],
+    "world_span_units": [
+      173.333333333,
+      173.333333333
+    ]
+  },
+  "action": {
+    "duration_seconds": 0.65,
+    "right_foot_impact_seconds": 0.3
+  },
+  "wavefront": {
+    "onset_seconds": 0.3,
+    "duration_seconds": 0.55,
+    "frame_ages_seconds": [
+      0.0,
+      0.05,
+      0.11,
+      0.18,
+      0.26,
+      0.35,
+      0.44,
+      0.55
+    ],
+    "radii_units": [
+      10.0,
+      21.666666667,
+      35.0,
+      48.333333333,
+      60.0,
+      70.0,
+      76.666666667,
+      80.0
+    ],
+    "fan_angle_degrees": 100,
+    "radius_units": 80.0,
+    "origin": [
+      -1.9,
+      0.12,
+      -1.1
+    ],
+    "interpolation": "piecewise_linear_between_time_samples",
+    "sheet_frame_display": "nonuniform_frame_ages_seconds",
+    "dust_shape": "low_front_dust_band_with_sparse_loose_pixels",
+    "shockline_duration_seconds": 0.22,
+    "action_age_to_effect_age_offset_seconds": -0.3
+  },
+  "assets": {
+    "dustwave": {
+      "png": "war_stomp_dustwave.png",
+      "svg": "war_stomp_dustwave.svg",
+      "frames": 8,
+      "frame_size": [
+        128,
+        128
+      ],
+      "sheet_size": [
+        1024,
+        128
+      ],
+      "sheet_layout": {
+        "type": "horizontal_strip",
+        "columns": 8,
+        "rows": 1,
+        "order": "left_to_right"
+      },
+      "onset_seconds": 0.3,
+      "duration_seconds": 0.55,
+      "palette": [
+        "#826c52",
+        "#a18a69",
+        "#b9a37f",
+        "#d1bf9b"
+      ],
+      "sampling": "nearest",
+      "alpha_mode": "straight",
+      "transparent_rgb": [
+        0,
+        0,
+        0
+      ],
+      "frame_ages_seconds": [
+        0.0,
+        0.05,
+        0.11,
+        0.18,
+        0.26,
+        0.35,
+        0.44,
+        0.55
+      ],
+      "radii_units": [
+        10.0,
+        21.666666667,
+        35.0,
+        48.333333333,
+        60.0,
+        70.0,
+        76.666666667,
+        80.0
+      ],
+      "pixel_origin": [
+        64,
+        64
+      ],
+      "world_span_units": [
+        173.333333333,
+        173.333333333
+      ],
+      "world_units_per_pixel": 1.354166667,
+      "fan_angle_degrees": 100,
+      "radius_units": 80.0,
+      "frame_role": "nonuniform_time_samples",
+      "fade_profile": "Frames 6 and 7 fade strongly; retire at effect age 0.55 seconds.",
+      "frame_display_intervals_seconds": [
+        [
+          0.0,
+          0.05
+        ],
+        [
+          0.05,
+          0.11
+        ],
+        [
+          0.11,
+          0.18
+        ],
+        [
+          0.18,
+          0.26
+        ],
+        [
+          0.26,
+          0.35
+        ],
+        [
+          0.35,
+          0.44
+        ],
+        [
+          0.44,
+          0.5
+        ],
+        [
+          0.5,
+          0.55
+        ]
+      ],
+      "display_interval_semantics": "Intervals include the start and exclude the end; source frame_ages_seconds remain the requested radius samples.",
+      "ground_height_units": 0.16
+    },
+    "shockline": {
+      "png": "war_stomp_shockline.png",
+      "svg": "war_stomp_shockline.svg",
+      "frames": 8,
+      "frame_size": [
+        128,
+        128
+      ],
+      "sheet_size": [
+        1024,
+        128
+      ],
+      "sheet_layout": {
+        "type": "horizontal_strip",
+        "columns": 8,
+        "rows": 1,
+        "order": "left_to_right"
+      },
+      "onset_seconds": 0.3,
+      "duration_seconds": 0.22,
+      "palette": [
+        "#ede4cb"
+      ],
+      "sampling": "nearest",
+      "alpha_mode": "straight",
+      "transparent_rgb": [
+        0,
+        0,
+        0
+      ],
+      "frame_ages_seconds": [
+        0.0,
+        0.05,
+        0.11,
+        0.18,
+        0.26,
+        0.35,
+        0.44,
+        0.55
+      ],
+      "radii_units": [
+        10.0,
+        21.666666667,
+        35.0,
+        48.333333333,
+        60.0,
+        70.0,
+        76.666666667,
+        80.0
+      ],
+      "pixel_origin": [
+        64,
+        64
+      ],
+      "world_span_units": [
+        173.333333333,
+        173.333333333
+      ],
+      "world_units_per_pixel": 1.354166667,
+      "fan_angle_degrees": 100,
+      "radius_units": 80.0,
+      "frame_role": "nonuniform_time_samples",
+      "fade_to_transparent_age_seconds": 0.22,
+      "transparent_frame_indices": [
+        4,
+        5,
+        6,
+        7
+      ],
+      "alpha_envelope": {
+        "start_alpha": 238,
+        "fade_end_seconds": 0.22,
+        "power": 1.45
+      },
+      "ground_height_units": 0.22
+    },
+    "puff": {
+      "png": "war_stomp_puff.png",
+      "svg": "war_stomp_puff.svg",
+      "frames": 2,
+      "frame_size": [
+        16,
+        16
+      ],
+      "sheet_size": [
+        32,
+        16
+      ],
+      "sheet_layout": {
+        "type": "horizontal_strip",
+        "columns": 2,
+        "rows": 1,
+        "order": "left_to_right"
+      },
+      "onset_seconds": 0.3,
+      "duration_seconds": 0.25,
+      "palette": [
+        "#826c52",
+        "#a18a69",
+        "#b9a37f",
+        "#d1bf9b"
+      ],
+      "sampling": "nearest",
+      "alpha_mode": "straight",
+      "transparent_rgb": [
+        0,
+        0,
+        0
+      ],
+      "frame_ages_seconds": [
+        0.0,
+        0.125
+      ],
+      "frame_role": "two_stage_low_dust_puff"
+    },
+    "debris": {
+      "png": "war_stomp_debris.png",
+      "svg": "war_stomp_debris.svg",
+      "frames": 4,
+      "frame_size": [
+        16,
+        16
+      ],
+      "sheet_size": [
+        64,
+        16
+      ],
+      "sheet_layout": {
+        "type": "horizontal_strip",
+        "columns": 4,
+        "rows": 1,
+        "order": "left_to_right"
+      },
+      "onset_seconds": 0.3,
+      "duration_seconds": 0.45,
+      "palette": [
+        "#555653",
+        "#777a73",
+        "#9b9d90",
+        "#bcbdae",
+        "#64615b",
+        "#8d8a80",
+        "#afac9e",
+        "#d0c8b5",
+        "#57493a",
+        "#7a644b",
+        "#a18a69",
+        "#b9a37f",
+        "#615341",
+        "#826c52",
+        "#ac9571",
+        "#c5ad83"
+      ],
+      "sampling": "nearest",
+      "alpha_mode": "straight",
+      "transparent_rgb": [
+        0,
+        0,
+        0
+      ],
+      "frame_role": "material_variants_not_animation",
+      "material_frames": [
+        {
+          "frame": 0,
+          "material_reference": "cool_gray_stone"
+        },
+        {
+          "frame": 1,
+          "material_reference": "warm_gray_stone"
+        },
+        {
+          "frame": 2,
+          "material_reference": "brown_dirt"
+        },
+        {
+          "frame": 3,
+          "material_reference": "dry_earth"
+        }
+      ]
+    },
+    "stun_square": {
+      "png": "war_stomp_stun_square.png",
+      "svg": "war_stomp_stun_square.svg",
+      "frames": 1,
+      "frame_size": [
+        16,
+        16
+      ],
+      "sheet_size": [
+        16,
+        16
+      ],
+      "sheet_layout": {
+        "type": "horizontal_strip",
+        "columns": 1,
+        "rows": 1,
+        "order": "left_to_right"
+      },
+      "onset_seconds": null,
+      "duration_seconds": 3.0,
+      "palette": [
+        "#b9a06a",
+        "#d8c490",
+        "#ede4cb"
+      ],
+      "sampling": "nearest",
+      "alpha_mode": "straight",
+      "transparent_rgb": [
+        0,
+        0,
+        0
+      ],
+      "frame_role": "hollow_square_marker",
+      "onset_condition": "actual_stun_control_state_becomes_active"
+    }
+  },
+  "low_dust_distribution": "war_stomp_low_dust_instances.json",
+  "editable_blockbench_sources": {
+    "wave": "../原始工程/traveler_war_stomp_fx.bbmodel",
+    "stun": "../原始工程/traveler_war_stomp_stun.bbmodel",
+    "combined_preview": "../原始工程/traveler_war_stomp_showcase.bbmodel",
+    "note": "特效工程使用free格式保留多贴图；均为独立美术源，不是模组运行代码。"
+  },
+  "debris": {
+    "instance_count": 12,
+    "texture_asset": "debris",
+    "coordinate_space": "character_local_units",
+    "spawn_time_basis": "effect_age_seconds",
+    "spawn_age_rule": "Wavefront first reaches radius_units under piecewise linear interpolation.",
+    "gravity_units_per_second2": [
+      0,
+      -48,
+      0
+    ],
+    "ground_material_reference": "Four original pixel sprites reference gray stone and brown dirt. Future integration may sample the actual landing-block material.",
+    "actual_landing_material_supported_as_future_input": true,
+    "instances": [
+      {
+        "id": 0,
+        "angle_degrees": -46,
+        "radius_units": 15.0,
+        "spawn_age_seconds": 0.021429,
+        "spawn_position_units": [
+          -12.690096667,
+          0.12,
+          -11.519875
+        ],
+        "size_units": [
+          0.9,
+          0.7,
+          0.8
+        ],
+        "velocity_units_per_second": [
+          -13.187896667,
+          10,
+          -12.735403333
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.3,
+        "texture_frame": 0
+      },
+      {
+        "id": 1,
+        "angle_degrees": -38,
+        "radius_units": 23.333333333,
+        "spawn_age_seconds": 0.0575,
+        "spawn_position_units": [
+          -16.265435,
+          0.12,
+          -19.486918333
+        ],
+        "size_units": [
+          1.2,
+          0.9,
+          1.0
+        ],
+        "velocity_units_per_second": [
+          -13.339331667,
+          13,
+          -17.073566667
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.36,
+        "texture_frame": 1
+      },
+      {
+        "id": 2,
+        "angle_degrees": -29,
+        "radius_units": 31.666666667,
+        "spawn_age_seconds": 0.095,
+        "spawn_position_units": [
+          -17.252305,
+          0.12,
+          -28.79629
+        ],
+        "size_units": [
+          0.8,
+          0.8,
+          0.7
+        ],
+        "velocity_units_per_second": [
+          -8.08016,
+          9,
+          -14.576995
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.27,
+        "texture_frame": 2
+      },
+      {
+        "id": 3,
+        "angle_degrees": -20,
+        "radius_units": 38.333333333,
+        "spawn_age_seconds": 0.1275,
+        "spawn_position_units": [
+          -15.010771667,
+          0.12,
+          -37.12155
+        ],
+        "size_units": [
+          1.4,
+          1.1,
+          1.2
+        ],
+        "velocity_units_per_second": [
+          -8.550503333,
+          15,
+          -23.492315
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.42,
+        "texture_frame": 3
+      },
+      {
+        "id": 4,
+        "angle_degrees": -11,
+        "radius_units": 46.666666667,
+        "spawn_age_seconds": 0.17125,
+        "spawn_position_units": [
+          -10.80442,
+          0.12,
+          -46.909268333
+        ],
+        "size_units": [
+          0.9,
+          0.7,
+          1.0
+        ],
+        "velocity_units_per_second": [
+          -3.81618,
+          11,
+          -19.632543333
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.32,
+        "texture_frame": 0
+      },
+      {
+        "id": 5,
+        "angle_degrees": -3,
+        "radius_units": 55.0,
+        "spawn_age_seconds": 0.225714,
+        "spawn_position_units": [
+          -4.778478333,
+          0.12,
+          -56.024625
+        ],
+        "size_units": [
+          1.5,
+          1.2,
+          1.3
+        ],
+        "velocity_units_per_second": [
+          -1.395625,
+          16,
+          -26.630121667
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.45,
+        "texture_frame": 1
+      },
+      {
+        "id": 6,
+        "angle_degrees": 5,
+        "radius_units": 65.0,
+        "spawn_age_seconds": 0.305,
+        "spawn_position_units": [
+          3.765123333,
+          0.12,
+          -65.852655
+        ],
+        "size_units": [
+          1.0,
+          0.8,
+          0.9
+        ],
+        "velocity_units_per_second": [
+          2.033633333,
+          12,
+          -23.244543333
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.35,
+        "texture_frame": 2
+      },
+      {
+        "id": 7,
+        "angle_degrees": 14,
+        "radius_units": 68.333333333,
+        "spawn_age_seconds": 0.335,
+        "spawn_position_units": [
+          14.63133,
+          0.12,
+          -67.403541667
+        ],
+        "size_units": [
+          1.3,
+          1.0,
+          1.1
+        ],
+        "velocity_units_per_second": [
+          6.048046667,
+          14,
+          -24.257393333
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.4,
+        "texture_frame": 3
+      },
+      {
+        "id": 8,
+        "angle_degrees": 23,
+        "radius_units": 58.333333333,
+        "spawn_age_seconds": 0.248571,
+        "spawn_position_units": [
+          20.892648333,
+          0.12,
+          -54.796116667
+        ],
+        "size_units": [
+          0.8,
+          0.7,
+          0.8
+        ],
+        "velocity_units_per_second": [
+          7.163403333,
+          8,
+          -16.875921667
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.25,
+        "texture_frame": 0
+      },
+      {
+        "id": 9,
+        "angle_degrees": 31,
+        "radius_units": 45.0,
+        "spawn_age_seconds": 0.1625,
+        "spawn_position_units": [
+          21.276713333,
+          0.12,
+          -39.672528333
+        ],
+        "size_units": [
+          1.4,
+          1.1,
+          1.2
+        ],
+        "velocity_units_per_second": [
+          12.017555,
+          15,
+          -20.00057
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.43,
+        "texture_frame": 1
+      },
+      {
+        "id": 10,
+        "angle_degrees": 39,
+        "radius_units": 33.333333333,
+        "spawn_age_seconds": 0.1025,
+        "spawn_position_units": [
+          19.077346667,
+          0.12,
+          -27.004865
+        ],
+        "size_units": [
+          1.0,
+          0.8,
+          1.1
+        ],
+        "velocity_units_per_second": [
+          12.586408333,
+          10,
+          -15.54292
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.31,
+        "texture_frame": 2
+      },
+      {
+        "id": 11,
+        "angle_degrees": 47,
+        "radius_units": 20.0,
+        "spawn_age_seconds": 0.042857,
+        "spawn_position_units": [
+          12.727073333,
+          0.12,
+          -14.739966667
+        ],
+        "size_units": [
+          1.2,
+          0.9,
+          1.0
+        ],
+        "velocity_units_per_second": [
+          15.845996667,
+          13,
+          -14.776631667
+        ],
+        "gravity_units_per_second2": [
+          0,
+          -48,
+          0
+        ],
+        "lifetime_seconds": 0.37,
+        "texture_frame": 3
+      }
+    ]
+  },
+  "stun": {
+    "texture_asset": "stun_square",
+    "duration_seconds": 3.0,
+    "markers": 3,
+    "marker_shape": "small_hollow_square",
+    "slow_orbit_period_seconds": 5.0,
+    "orbit_radius_units": 4.5,
+    "height_above_head_units": 3.5,
+    "phase_offsets_degrees": [
+      0,
+      120,
+      240
+    ],
+    "actual_control_state_only": true,
+    "onset_condition": "actual_stun_control_state_becomes_active",
+    "end_condition": "actual_stun_control_state_is_no_longer_active",
+    "duration_semantics": "A 3-second reference duration; visible markers follow confirmed control state only and do not predict gameplay control.",
+    "marker_outer_side_units": 2,
+    "texture_content_bounds_pixels": [
+      4,
+      4,
+      12,
+      12
+    ]
+  },
+  "runtime_integration": {
+    "impact_packet_position": "World-space right-foot landing anchor, with the character-local impact origin already applied on the server.",
+    "debris_positions_include_impact_origin": true,
+    "debris_world_transform": "world_anchor + yaw_transform((spawn_position_units - origin + velocity * particle_age + 0.5 * gravity * particle_age^2) / units_per_block)",
+    "low_dust_coordinate_rule": "Computed angular offsets are already relative to the landing anchor; do not subtract origin from these offsets.",
+    "ground_sheet_coordinate_rule": "Pixel-center indices are used; quad edges lie at -0.5 and frame_size-0.5 before subtracting pixel_origin.",
+    "max_debris_age_seconds": 0.7350000000000001,
+    "source_preview_conflict": "The texture-sheet overview labels still show the old 48-unit radius; runtime follows the 80-unit JSON data."
+  }
+}

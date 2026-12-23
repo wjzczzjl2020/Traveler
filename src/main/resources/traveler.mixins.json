@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.traveler.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "TreeGrowerMixin",
+    "LevelChunkMixin",
+    "SlimeContactMixin",
+    "AttackEnchantmentMixin",
+    "RanchDropMergeMixin",
+    "RanchGateCollisionMixin",
+    "FarmBlockTrampleMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

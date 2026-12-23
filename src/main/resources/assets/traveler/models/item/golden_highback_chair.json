@@ -1,0 +1,7 @@
+{
+  "parent": "traveler:block/golden_highback_chair",
+  "display": {
+    "firstperson_righthand": {"rotation": [0, 90, 0], "translation": [2, 1, 0], "scale": [0.23, 0.23, 0.23]},
+    "firstperson_lefthand": {"rotation": [0, 90, 0], "translation": [2, 1, 0], "scale": [0.23, 0.23, 0.23]}
+  }
+}

@@ -1,0 +1,384 @@
+{
+  "origin": "技能结算时合法目标位置快照C，单位格",
+  "radius_blocks": 2,
+  "count": 22,
+  "clamp_including_sprite_edges": true,
+  "motion": "P=C+offset+velocity*age+[0,gravity*age^2/2,0]；按2格实际合法范围裁剪，不追踪施法者",
+  "instances": [
+    {
+      "id": 0,
+      "start_offset_blocks": [
+        0.25475,
+        0.3122,
+        0.0
+      ],
+      "velocity_blocks_per_second": [
+        0.035,
+        0.54365,
+        0.0
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 18
+    },
+    {
+      "id": 1,
+      "start_offset_blocks": [
+        -0.28257,
+        0.16442,
+        -0.25885
+      ],
+      "velocity_blocks_per_second": [
+        -0.02581,
+        0.58833,
+        -0.02364
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -6
+    },
+    {
+      "id": 2,
+      "start_offset_blocks": [
+        0.02149,
+        0.46621,
+        0.24487
+      ],
+      "velocity_blocks_per_second": [
+        0.00306,
+        0.62871,
+        0.03487
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 15
+    },
+    {
+      "id": 3,
+      "start_offset_blocks": [
+        0.14146,
+        0.31946,
+        -0.18452
+      ],
+      "velocity_blocks_per_second": [
+        0.0213,
+        0.81002,
+        -0.02778
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 8
+    },
+    {
+      "id": 4,
+      "start_offset_blocks": [
+        -0.45699,
+        0.47192,
+        0.08083
+      ],
+      "velocity_blocks_per_second": [
+        -0.03446,
+        0.64904,
+        0.0061
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -41
+    },
+    {
+      "id": 5,
+      "start_offset_blocks": [
+        0.28069,
+        0.18651,
+        0.17855
+      ],
+      "velocity_blocks_per_second": [
+        0.02953,
+        0.67402,
+        0.01879
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 40
+    },
+    {
+      "id": 6,
+      "start_offset_blocks": [
+        -0.12262,
+        0.43629,
+        -0.45612
+      ],
+      "velocity_blocks_per_second": [
+        -0.00909,
+        0.55381,
+        -0.0338
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -6
+    },
+    {
+      "id": 7,
+      "start_offset_blocks": [
+        -0.19313,
+        0.25331,
+        0.37185
+      ],
+      "velocity_blocks_per_second": [
+        -0.01613,
+        0.71913,
+        0.03106
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -35
+    },
+    {
+      "id": 8,
+      "start_offset_blocks": [
+        0.33944,
+        0.19496,
+        -0.12396
+      ],
+      "velocity_blocks_per_second": [
+        0.03288,
+        0.51437,
+        -0.01201
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -38
+    },
+    {
+      "id": 9,
+      "start_offset_blocks": [
+        -0.22947,
+        0.38554,
+        -0.09472
+      ],
+      "velocity_blocks_per_second": [
+        -0.03235,
+        0.80475,
+        -0.01335
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 46
+    },
+    {
+      "id": 10,
+      "start_offset_blocks": [
+        0.14099,
+        0.34566,
+        0.30128
+      ],
+      "velocity_blocks_per_second": [
+        0.01483,
+        0.5104,
+        0.0317
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 24
+    },
+    {
+      "id": 11,
+      "start_offset_blocks": [
+        0.09998,
+        0.33986,
+        -0.31875
+      ],
+      "velocity_blocks_per_second": [
+        0.01047,
+        0.73733,
+        -0.0334
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 34
+    },
+    {
+      "id": 12,
+      "start_offset_blocks": [
+        -1.21116,
+        0.1611,
+        0.7019
+      ],
+      "velocity_blocks_per_second": [
+        -0.03028,
+        0.68384,
+        0.01755
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 16
+    },
+    {
+      "id": 13,
+      "start_offset_blocks": [
+        1.52513,
+        0.3351,
+        0.33529
+      ],
+      "velocity_blocks_per_second": [
+        0.03418,
+        0.6401,
+        0.00752
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 3
+    },
+    {
+      "id": 14,
+      "start_offset_blocks": [
+        -0.71869,
+        0.28164,
+        -1.02227
+      ],
+      "velocity_blocks_per_second": [
+        -0.02013,
+        0.55548,
+        -0.02863
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -42
+    },
+    {
+      "id": 15,
+      "start_offset_blocks": [
+        -0.16371,
+        0.30328,
+        1.26336
+      ],
+      "velocity_blocks_per_second": [
+        -0.0045,
+        0.89478,
+        0.03471
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 23
+    },
+    {
+      "id": 16,
+      "start_offset_blocks": [
+        1.01852,
+        0.31394,
+        -0.85842
+      ],
+      "velocity_blocks_per_second": [
+        0.02676,
+        0.53631,
+        -0.02256
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 18
+    },
+    {
+      "id": 17,
+      "start_offset_blocks": [
+        -1.3088,
+        0.44291,
+        -0.05412
+      ],
+      "velocity_blocks_per_second": [
+        -0.03497,
+        0.50505,
+        -0.00145
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 35
+    },
+    {
+      "id": 18,
+      "start_offset_blocks": [
+        0.97874,
+        0.44204,
+        0.97398
+      ],
+      "velocity_blocks_per_second": [
+        0.02481,
+        0.60232,
+        0.02469
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -47
+    },
+    {
+      "id": 19,
+      "start_offset_blocks": [
+        -0.06435,
+        0.29456,
+        -1.3918
+      ],
+      "velocity_blocks_per_second": [
+        -0.00162,
+        0.83057,
+        -0.03496
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 31
+    },
+    {
+      "id": 20,
+      "start_offset_blocks": [
+        -1.1161,
+        0.47688,
+        1.33746
+      ],
+      "velocity_blocks_per_second": [
+        -0.02242,
+        0.78615,
+        0.02687
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": 47
+    },
+    {
+      "id": 21,
+      "start_offset_blocks": [
+        1.52381,
+        0.39832,
+        -0.20502
+      ],
+      "velocity_blocks_per_second": [
+        0.03469,
+        0.83811,
+        -0.00467
+      ],
+      "gravity_blocks_per_second_squared": -4.5,
+      "size_blocks": 0.12,
+      "lifetime_seconds": 0.28,
+      "rotation_degrees": -47
+    }
+  ],
+  "verified_max_radius_including_sprite_corners_blocks": 1.91651
+}

@@ -1,0 +1,4587 @@
+{
+  "schema": "traveler_art_effects_v2",
+  "effect_id": "earthshatter",
+  "units_per_block": 16,
+  "up_axis": "+Y",
+  "forward_axis": "-Z",
+  "landing_time_seconds": 0.55,
+  "impact_radius_blocks": 5,
+  "impact_radius_units": 80,
+  "world_origin": "实际落地点地表中心，落地后固定，不追随角色",
+  "preview_takeoff_origin_units": [
+    0,
+    0,
+    48
+  ],
+  "ring": {
+    "texture": "earthshatter_shockwave.png",
+    "frame_size": [
+      128,
+      128
+    ],
+    "frame_count": 8,
+    "layout": "horizontal",
+    "world_span_units": [
+      160,
+      160
+    ],
+    "relative_frame_times_seconds": [
+      0,
+      0.04,
+      0.09,
+      0.15,
+      0.22,
+      0.3,
+      0.39,
+      0.48
+    ],
+    "end_age_seconds": 0.5,
+    "plane_y_units": 0.13,
+    "sampling": "nearest",
+    "blending": "alpha"
+  },
+  "cracks": {
+    "texture": "earthshatter_cracks.png",
+    "frame_size": [
+      256,
+      256
+    ],
+    "frame_count": 16,
+    "layout": "horizontal",
+    "world_span_units": [
+      160,
+      160
+    ],
+    "relative_frame_times_seconds": [
+      0,
+      0.4,
+      0.8,
+      1.2,
+      1.6,
+      2,
+      2.4,
+      2.8,
+      3.1,
+      3.4,
+      3.7,
+      4,
+      4.3,
+      4.6,
+      4.85,
+      5
+    ],
+    "duration_seconds": 5,
+    "plane_y_units": 0.09,
+    "sampling": "nearest",
+    "blending": "alpha",
+    "visual_only": true
+  },
+  "debris": {
+    "material": "earthshatter_palette.png",
+    "sprite_alternative": "earthshatter_debris.png",
+    "shape": "cube",
+    "gravity_units_per_second_squared": 160,
+    "instances": [
+      {
+        "id": "debris_00",
+        "size_units": [
+          1.643,
+          2.629,
+          1.48
+        ],
+        "palette_tile_index": 0,
+        "lifetime_seconds": 0.8,
+        "horizontal_radius_bound_units": 66.364451,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              11.6563,
+              1.6145,
+              -0.74608
+            ],
+            "rotation_degrees": [
+              45.65,
+              -11.847,
+              -45.982
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              18.26361,
+              7.2145,
+              -1.16899
+            ],
+            "rotation_degrees": [
+              58.798,
+              -10.457,
+              -56.764
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              24.87092,
+              11.2145,
+              -1.5919
+            ],
+            "rotation_degrees": [
+              71.945,
+              -9.068,
+              -67.546
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              31.47823,
+              13.6145,
+              -2.01481
+            ],
+            "rotation_degrees": [
+              85.092,
+              -7.678,
+              -78.328
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              38.08553,
+              14.4145,
+              -2.43772
+            ],
+            "rotation_degrees": [
+              98.24,
+              -6.288,
+              -89.11
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              44.69284,
+              13.6145,
+              -2.86063
+            ],
+            "rotation_degrees": [
+              111.387,
+              -4.898,
+              -99.892
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              51.30015,
+              11.2145,
+              -3.28354
+            ],
+            "rotation_degrees": [
+              124.535,
+              -3.508,
+              -110.674
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              57.90746,
+              7.2145,
+              -3.70645
+            ],
+            "rotation_degrees": [
+              137.682,
+              -2.118,
+              -121.455
+            ]
+          },
+          {
+            "age_seconds": 0.8,
+            "position_units": [
+              64.51477,
+              1.6145,
+              -4.12936
+            ],
+            "rotation_degrees": [
+              150.829,
+              -0.728,
+              -132.237
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_01",
+        "size_units": [
+          2.028,
+          2.092,
+          2.393
+        ],
+        "palette_tile_index": 1,
+        "lifetime_seconds": 0.75,
+        "horizontal_radius_bound_units": 72.998866,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              10.39446,
+              1.346,
+              2.75955
+            ],
+            "rotation_degrees": [
+              -49.857,
+              -10.666,
+              -15.435
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              18.17289,
+              6.546,
+              4.8246
+            ],
+            "rotation_degrees": [
+              -62.832,
+              5.705,
+              -20.751
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              25.95133,
+              10.146,
+              6.88964
+            ],
+            "rotation_degrees": [
+              -75.808,
+              22.075,
+              -26.068
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              33.72977,
+              12.146,
+              8.95469
+            ],
+            "rotation_degrees": [
+              -88.783,
+              38.446,
+              -31.384
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              41.5082,
+              12.546,
+              11.01973
+            ],
+            "rotation_degrees": [
+              -101.759,
+              54.816,
+              -36.701
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              49.28664,
+              11.346,
+              13.08478
+            ],
+            "rotation_degrees": [
+              -114.734,
+              71.187,
+              -42.018
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              57.06508,
+              8.546,
+              15.14982
+            ],
+            "rotation_degrees": [
+              -127.71,
+              87.557,
+              -47.334
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              64.84351,
+              4.146,
+              17.21487
+            ],
+            "rotation_degrees": [
+              -140.686,
+              103.928,
+              -52.651
+            ]
+          },
+          {
+            "age_seconds": 0.75,
+            "position_units": [
+              68.73273,
+              1.346,
+              18.24739
+            ],
+            "rotation_degrees": [
+              -147.173,
+              112.113,
+              -55.309
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_02",
+        "size_units": [
+          1.56,
+          2.624,
+          2.594
+        ],
+        "palette_tile_index": 2,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 63.654626,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              4.35625,
+              1.612,
+              1.73894
+            ],
+            "rotation_degrees": [
+              3.991,
+              49.073,
+              50.432
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              12.49502,
+              6.012,
+              4.98779
+            ],
+            "rotation_degrees": [
+              -10.482,
+              44.748,
+              57.693
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              20.63379,
+              8.812,
+              8.23663
+            ],
+            "rotation_degrees": [
+              -24.956,
+              40.423,
+              64.955
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              28.77256,
+              10.012,
+              11.48548
+            ],
+            "rotation_degrees": [
+              -39.43,
+              36.098,
+              72.217
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              36.91133,
+              9.612,
+              14.73433
+            ],
+            "rotation_degrees": [
+              -53.903,
+              31.773,
+              79.479
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              45.0501,
+              7.612,
+              17.98318
+            ],
+            "rotation_degrees": [
+              -68.377,
+              27.448,
+              86.74
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              53.18886,
+              4.012,
+              21.23203
+            ],
+            "rotation_degrees": [
+              -82.85,
+              23.123,
+              94.002
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              57.25825,
+              1.612,
+              22.85646
+            ],
+            "rotation_degrees": [
+              -90.087,
+              20.961,
+              97.633
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_03",
+        "size_units": [
+          2.521,
+          2.03,
+          1.932
+        ],
+        "palette_tile_index": 3,
+        "lifetime_seconds": 0.8,
+        "horizontal_radius_bound_units": 61.977519,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              5.81743,
+              1.315,
+              3.48824
+            ],
+            "rotation_degrees": [
+              7.201,
+              -46.248,
+              3.555
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              11.53248,
+              6.915,
+              6.91509
+            ],
+            "rotation_degrees": [
+              1.13,
+              -31.699,
+              22.205
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              17.24752,
+              10.915,
+              10.34194
+            ],
+            "rotation_degrees": [
+              -4.941,
+              -17.151,
+              40.855
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              22.96257,
+              13.315,
+              13.76879
+            ],
+            "rotation_degrees": [
+              -11.012,
+              -2.602,
+              59.505
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              28.67761,
+              14.115,
+              17.19564
+            ],
+            "rotation_degrees": [
+              -17.083,
+              11.947,
+              78.155
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              34.39266,
+              13.315,
+              20.62249
+            ],
+            "rotation_degrees": [
+              -23.154,
+              26.495,
+              96.805
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              40.1077,
+              10.915,
+              24.04934
+            ],
+            "rotation_degrees": [
+              -29.225,
+              41.044,
+              115.456
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              45.82275,
+              6.915,
+              27.47619
+            ],
+            "rotation_degrees": [
+              -35.296,
+              55.593,
+              134.106
+            ]
+          },
+          {
+            "age_seconds": 0.8,
+            "position_units": [
+              51.5378,
+              1.315,
+              30.90304
+            ],
+            "rotation_degrees": [
+              -41.367,
+              70.141,
+              152.756
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_04",
+        "size_units": [
+          2.243,
+          1.237,
+          2.569
+        ],
+        "palette_tile_index": 4,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 52.557266,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              4.72465,
+              0.9185,
+              4.18666
+            ],
+            "rotation_degrees": [
+              -52.593,
+              -43.513,
+              -45.672
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              9.84055,
+              5.3185,
+              8.72002
+            ],
+            "rotation_degrees": [
+              -48.19,
+              -61.134,
+              -30.611
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              14.95646,
+              8.1185,
+              13.25339
+            ],
+            "rotation_degrees": [
+              -43.788,
+              -78.754,
+              -15.55
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              20.07236,
+              9.3185,
+              17.78675
+            ],
+            "rotation_degrees": [
+              -39.385,
+              -96.375,
+              -0.489
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              25.18826,
+              8.9185,
+              22.32011
+            ],
+            "rotation_degrees": [
+              -34.983,
+              -113.996,
+              14.572
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              30.30416,
+              6.9185,
+              26.85347
+            ],
+            "rotation_degrees": [
+              -30.58,
+              -131.617,
+              29.633
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              35.42007,
+              3.3185,
+              31.38683
+            ],
+            "rotation_degrees": [
+              -26.178,
+              -149.237,
+              44.694
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              37.97802,
+              0.9185,
+              33.65351
+            ],
+            "rotation_degrees": [
+              -23.976,
+              -158.048,
+              52.224
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_05",
+        "size_units": [
+          2.255,
+          1.639,
+          2.341
+        ],
+        "palette_tile_index": 5,
+        "lifetime_seconds": 0.8,
+        "horizontal_radius_bound_units": 57.245523,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              5.05821,
+              1.1195,
+              8.00083
+            ],
+            "rotation_degrees": [
+              -11.636,
+              -52.279,
+              22.449
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              8.12818,
+              6.7195,
+              12.85674
+            ],
+            "rotation_degrees": [
+              -5.029,
+              -60.816,
+              7.507
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              11.19814,
+              10.7195,
+              17.71266
+            ],
+            "rotation_degrees": [
+              1.579,
+              -69.354,
+              -7.435
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              14.26811,
+              13.1195,
+              22.56858
+            ],
+            "rotation_degrees": [
+              8.187,
+              -77.891,
+              -22.377
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              17.33807,
+              13.9195,
+              27.4245
+            ],
+            "rotation_degrees": [
+              14.794,
+              -86.429,
+              -37.319
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              20.40804,
+              13.1195,
+              32.28042
+            ],
+            "rotation_degrees": [
+              21.402,
+              -94.966,
+              -52.261
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              23.478,
+              10.7195,
+              37.13634
+            ],
+            "rotation_degrees": [
+              28.01,
+              -103.504,
+              -67.203
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              26.54797,
+              6.7195,
+              41.99225
+            ],
+            "rotation_degrees": [
+              34.618,
+              -112.041,
+              -82.144
+            ]
+          },
+          {
+            "age_seconds": 0.8,
+            "position_units": [
+              29.61793,
+              1.1195,
+              46.84817
+            ],
+            "rotation_degrees": [
+              41.225,
+              -120.579,
+              -97.086
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_06",
+        "size_units": [
+          2.891,
+          2.459,
+          1.812
+        ],
+        "palette_tile_index": 6,
+        "lifetime_seconds": 0.75,
+        "horizontal_radius_bound_units": 65.625809,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              4.14873,
+              1.5295,
+              11.49082
+            ],
+            "rotation_degrees": [
+              -22.007,
+              -6.616,
+              -6.502
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              6.47181,
+              6.7295,
+              17.9251
+            ],
+            "rotation_degrees": [
+              -10.713,
+              -11.96,
+              -16.016
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              8.79489,
+              10.3295,
+              24.35939
+            ],
+            "rotation_degrees": [
+              0.581,
+              -17.304,
+              -25.53
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              11.11797,
+              12.3295,
+              30.79368
+            ],
+            "rotation_degrees": [
+              11.876,
+              -22.648,
+              -35.044
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              13.44105,
+              12.7295,
+              37.22797
+            ],
+            "rotation_degrees": [
+              23.17,
+              -27.992,
+              -44.558
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              15.76414,
+              11.5295,
+              43.66226
+            ],
+            "rotation_degrees": [
+              34.464,
+              -33.336,
+              -54.073
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              18.08722,
+              8.7295,
+              50.09655
+            ],
+            "rotation_degrees": [
+              45.759,
+              -38.68,
+              -63.587
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              20.4103,
+              4.3295,
+              56.53084
+            ],
+            "rotation_degrees": [
+              57.053,
+              -44.024,
+              -73.101
+            ]
+          },
+          {
+            "age_seconds": 0.75,
+            "position_units": [
+              21.57184,
+              1.5295,
+              59.74799
+            ],
+            "rotation_degrees": [
+              62.7,
+              -46.696,
+              -77.858
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_07",
+        "size_units": [
+          1.976,
+          2.347,
+          2.295
+        ],
+        "palette_tile_index": 7,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 66.175624,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              0.94412,
+              1.4735,
+              3.60741
+            ],
+            "rotation_degrees": [
+              26.247,
+              43.604,
+              21.857
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              3.30194,
+              5.8735,
+              12.61644
+            ],
+            "rotation_degrees": [
+              17.616,
+              40.603,
+              3.268
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              5.65975,
+              8.6735,
+              21.62547
+            ],
+            "rotation_degrees": [
+              8.985,
+              37.602,
+              -15.32
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              8.01757,
+              9.8735,
+              30.6345
+            ],
+            "rotation_degrees": [
+              0.354,
+              34.601,
+              -33.909
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              10.37539,
+              9.4735,
+              39.64353
+            ],
+            "rotation_degrees": [
+              -8.277,
+              31.599,
+              -52.497
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              12.7332,
+              7.4735,
+              48.65256
+            ],
+            "rotation_degrees": [
+              -16.908,
+              28.598,
+              -71.085
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              15.09102,
+              3.8735,
+              57.66159
+            ],
+            "rotation_degrees": [
+              -25.539,
+              25.597,
+              -89.674
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              16.26993,
+              1.4735,
+              62.1661
+            ],
+            "rotation_degrees": [
+              -29.855,
+              24.096,
+              -98.968
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_08",
+        "size_units": [
+          1.517,
+          2.335,
+          2.169
+        ],
+        "palette_tile_index": 8,
+        "lifetime_seconds": 0.6,
+        "horizontal_radius_bound_units": 74.01854,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -0.41966,
+              1.4675,
+              9.12493
+            ],
+            "rotation_degrees": [
+              -37.59,
+              -32.657,
+              -40.113
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -0.90297,
+              5.4675,
+              19.63368
+            ],
+            "rotation_degrees": [
+              -33.386,
+              -47.592,
+              -19.906
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -1.38628,
+              7.8675,
+              30.14244
+            ],
+            "rotation_degrees": [
+              -29.182,
+              -62.528,
+              0.301
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -1.86959,
+              8.6675,
+              40.65119
+            ],
+            "rotation_degrees": [
+              -24.978,
+              -77.463,
+              20.508
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -2.3529,
+              7.8675,
+              51.15994
+            ],
+            "rotation_degrees": [
+              -20.774,
+              -92.398,
+              40.714
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -2.83621,
+              5.4675,
+              61.66869
+            ],
+            "rotation_degrees": [
+              -16.569,
+              -107.333,
+              60.921
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -3.31952,
+              1.4675,
+              72.17745
+            ],
+            "rotation_degrees": [
+              -12.365,
+              -122.268,
+              81.128
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_09",
+        "size_units": [
+          2.568,
+          2.777,
+          1.384
+        ],
+        "palette_tile_index": 9,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 54.280755,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -1.10676,
+              1.6885,
+              4.09735
+            ],
+            "rotation_degrees": [
+              47.23,
+              16.086,
+              -28.373
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -3.03335,
+              6.0885,
+              11.22985
+            ],
+            "rotation_degrees": [
+              30.392,
+              27.353,
+              -26.921
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -4.95995,
+              8.8885,
+              18.36234
+            ],
+            "rotation_degrees": [
+              13.553,
+              38.619,
+              -25.47
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -6.88654,
+              10.0885,
+              25.49483
+            ],
+            "rotation_degrees": [
+              -3.285,
+              49.886,
+              -24.018
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -8.81313,
+              9.6885,
+              32.62733
+            ],
+            "rotation_degrees": [
+              -20.123,
+              61.152,
+              -22.566
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -10.73973,
+              7.6885,
+              39.75982
+            ],
+            "rotation_degrees": [
+              -36.962,
+              72.419,
+              -21.115
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -12.66632,
+              4.0885,
+              46.89231
+            ],
+            "rotation_degrees": [
+              -53.8,
+              83.686,
+              -19.663
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -13.62962,
+              1.6885,
+              50.45856
+            ],
+            "rotation_degrees": [
+              -62.219,
+              89.319,
+              -18.937
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_10",
+        "size_units": [
+          2.748,
+          2.569,
+          1.432
+        ],
+        "palette_tile_index": 10,
+        "lifetime_seconds": 0.55,
+        "horizontal_radius_bound_units": 71.658596,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -5.80388,
+              1.5845,
+              12.21536
+            ],
+            "rotation_degrees": [
+              0.315,
+              -23.397,
+              -54.235
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -10.18295,
+              5.1845,
+              21.43193
+            ],
+            "rotation_degrees": [
+              3.457,
+              -12.763,
+              -70.781
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -14.56202,
+              7.1845,
+              30.64851
+            ],
+            "rotation_degrees": [
+              6.598,
+              -2.128,
+              -87.328
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -18.94109,
+              7.5845,
+              39.86508
+            ],
+            "rotation_degrees": [
+              9.74,
+              8.507,
+              -103.874
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -23.32016,
+              6.3845,
+              49.08166
+            ],
+            "rotation_degrees": [
+              12.882,
+              19.142,
+              -120.421
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -27.69923,
+              3.5845,
+              58.29823
+            ],
+            "rotation_degrees": [
+              16.023,
+              29.776,
+              -136.967
+            ]
+          },
+          {
+            "age_seconds": 0.55,
+            "position_units": [
+              -29.88876,
+              1.5845,
+              62.90652
+            ],
+            "rotation_degrees": [
+              17.594,
+              35.094,
+              -145.24
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_11",
+        "size_units": [
+          1.663,
+          2.529,
+          2.748
+        ],
+        "palette_tile_index": 11,
+        "lifetime_seconds": 0.75,
+        "horizontal_radius_bound_units": 67.607536,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -2.71022,
+              1.5645,
+              3.59051
+            ],
+            "rotation_degrees": [
+              9.55,
+              -3.882,
+              21.242
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -7.61547,
+              6.7645,
+              10.089
+            ],
+            "rotation_degrees": [
+              -1.468,
+              3.884,
+              34.468
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -12.52072,
+              10.3645,
+              16.5875
+            ],
+            "rotation_degrees": [
+              -12.487,
+              11.65,
+              47.694
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -17.42598,
+              12.3645,
+              23.086
+            ],
+            "rotation_degrees": [
+              -23.506,
+              19.416,
+              60.92
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -22.33123,
+              12.7645,
+              29.58449
+            ],
+            "rotation_degrees": [
+              -34.525,
+              27.182,
+              74.146
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -27.23648,
+              11.5645,
+              36.08299
+            ],
+            "rotation_degrees": [
+              -45.543,
+              34.948,
+              87.372
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -32.14173,
+              8.7645,
+              42.58149
+            ],
+            "rotation_degrees": [
+              -56.562,
+              42.713,
+              100.598
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -37.04699,
+              4.3645,
+              49.07998
+            ],
+            "rotation_degrees": [
+              -67.581,
+              50.479,
+              113.824
+            ]
+          },
+          {
+            "age_seconds": 0.75,
+            "position_units": [
+              -39.49961,
+              1.5645,
+              52.32923
+            ],
+            "rotation_degrees": [
+              -73.09,
+              54.362,
+              120.437
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_12",
+        "size_units": [
+          1.537,
+          2.836,
+          1.437
+        ],
+        "palette_tile_index": 0,
+        "lifetime_seconds": 0.7,
+        "horizontal_radius_bound_units": 67.439731,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -2.44337,
+              1.718,
+              2.16003
+            ],
+            "rotation_degrees": [
+              -6.263,
+              9.186,
+              47.667
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -9.12343,
+              6.518,
+              8.06544
+            ],
+            "rotation_degrees": [
+              14.066,
+              10.508,
+              63.951
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -15.8035,
+              9.718,
+              13.97086
+            ],
+            "rotation_degrees": [
+              34.395,
+              11.83,
+              80.234
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -22.48356,
+              11.318,
+              19.87627
+            ],
+            "rotation_degrees": [
+              54.724,
+              13.153,
+              96.518
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -29.16362,
+              11.318,
+              25.78168
+            ],
+            "rotation_degrees": [
+              75.053,
+              14.475,
+              112.801
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -35.84368,
+              9.718,
+              31.6871
+            ],
+            "rotation_degrees": [
+              95.381,
+              15.797,
+              129.085
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -42.52374,
+              6.518,
+              37.59251
+            ],
+            "rotation_degrees": [
+              115.71,
+              17.12,
+              145.368
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -49.2038,
+              1.718,
+              43.49793
+            ],
+            "rotation_degrees": [
+              136.039,
+              18.442,
+              161.652
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_13",
+        "size_units": [
+          2.721,
+          1.906,
+          2.186
+        ],
+        "palette_tile_index": 1,
+        "lifetime_seconds": 0.7,
+        "horizontal_radius_bound_units": 61.099446,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -9.44054,
+              1.253,
+              7.17772
+            ],
+            "rotation_degrees": [
+              17.773,
+              -10.89,
+              34.34
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -14.81403,
+              6.053,
+              11.26323
+            ],
+            "rotation_degrees": [
+              24.812,
+              -28.684,
+              16.751
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -20.18752,
+              9.253,
+              15.34874
+            ],
+            "rotation_degrees": [
+              31.85,
+              -46.477,
+              -0.838
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -25.56101,
+              10.853,
+              19.43426
+            ],
+            "rotation_degrees": [
+              38.888,
+              -64.27,
+              -18.428
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -30.9345,
+              10.853,
+              23.51977
+            ],
+            "rotation_degrees": [
+              45.927,
+              -82.063,
+              -36.017
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -36.30798,
+              9.253,
+              27.60528
+            ],
+            "rotation_degrees": [
+              52.965,
+              -99.856,
+              -53.606
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -41.68147,
+              6.053,
+              31.69079
+            ],
+            "rotation_degrees": [
+              60.003,
+              -117.649,
+              -71.195
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -47.05496,
+              1.253,
+              35.7763
+            ],
+            "rotation_degrees": [
+              67.042,
+              -135.442,
+              -88.785
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_14",
+        "size_units": [
+          2.129,
+          2.454,
+          1.264
+        ],
+        "palette_tile_index": 2,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 69.995293,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -3.39323,
+              1.527,
+              1.34675
+            ],
+            "rotation_degrees": [
+              22.914,
+              37.07,
+              -20.237
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -12.63094,
+              5.927,
+              5.01315
+            ],
+            "rotation_degrees": [
+              12.572,
+              39.458,
+              -32.885
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -21.86865,
+              8.727,
+              8.67955
+            ],
+            "rotation_degrees": [
+              2.23,
+              41.846,
+              -45.533
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -31.10636,
+              9.927,
+              12.34594
+            ],
+            "rotation_degrees": [
+              -8.112,
+              44.234,
+              -58.181
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -40.34407,
+              9.527,
+              16.01234
+            ],
+            "rotation_degrees": [
+              -18.454,
+              46.622,
+              -70.828
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -49.58179,
+              7.527,
+              19.67874
+            ],
+            "rotation_degrees": [
+              -28.796,
+              49.01,
+              -83.476
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -58.8195,
+              3.927,
+              23.34513
+            ],
+            "rotation_degrees": [
+              -39.138,
+              51.398,
+              -96.124
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -63.43835,
+              1.527,
+              25.17833
+            ],
+            "rotation_degrees": [
+              -44.309,
+              52.592,
+              -102.448
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_15",
+        "size_units": [
+          2.423,
+          1.242,
+          1.933
+        ],
+        "palette_tile_index": 3,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 52.596935,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -4.18778,
+              0.921,
+              0.7826
+            ],
+            "rotation_degrees": [
+              0.41,
+              -9.118,
+              38.863
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -11.24515,
+              5.321,
+              2.10146
+            ],
+            "rotation_degrees": [
+              0.721,
+              11.104,
+              35.714
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -18.30253,
+              8.121,
+              3.42032
+            ],
+            "rotation_degrees": [
+              1.033,
+              31.326,
+              32.566
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -25.35991,
+              9.321,
+              4.73917
+            ],
+            "rotation_degrees": [
+              1.344,
+              51.548,
+              29.418
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -32.41728,
+              8.921,
+              6.05803
+            ],
+            "rotation_degrees": [
+              1.655,
+              71.77,
+              26.269
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -39.47466,
+              6.921,
+              7.37689
+            ],
+            "rotation_degrees": [
+              1.966,
+              91.991,
+              23.121
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -46.53204,
+              3.321,
+              8.69575
+            ],
+            "rotation_degrees": [
+              2.277,
+              112.213,
+              19.972
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -50.06073,
+              0.921,
+              9.35518
+            ],
+            "rotation_degrees": [
+              2.433,
+              122.324,
+              18.398
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_16",
+        "size_units": [
+          1.354,
+          1.987,
+          2.344
+        ],
+        "palette_tile_index": 4,
+        "lifetime_seconds": 0.5,
+        "horizontal_radius_bound_units": 59.068487,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -7.81351,
+              1.2935,
+              -0.35147
+            ],
+            "rotation_degrees": [
+              -11.15,
+              44.843,
+              16.656
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -17.71711,
+              4.4935,
+              -0.79696
+            ],
+            "rotation_degrees": [
+              -9.93,
+              36.837,
+              10.502
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -27.62072,
+              6.0935,
+              -1.24245
+            ],
+            "rotation_degrees": [
+              -8.711,
+              28.832,
+              4.348
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -37.52433,
+              6.0935,
+              -1.68794
+            ],
+            "rotation_degrees": [
+              -7.491,
+              20.826,
+              -1.807
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -47.42793,
+              4.4935,
+              -2.13343
+            ],
+            "rotation_degrees": [
+              -6.271,
+              12.82,
+              -7.961
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -57.33154,
+              1.2935,
+              -2.57892
+            ],
+            "rotation_degrees": [
+              -5.052,
+              4.815,
+              -14.115
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_17",
+        "size_units": [
+          2.188,
+          1.653,
+          2.295
+        ],
+        "palette_tile_index": 5,
+        "lifetime_seconds": 0.8,
+        "horizontal_radius_bound_units": 61.072554,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -12.92159,
+              1.1265,
+              -2.80146
+            ],
+            "rotation_degrees": [
+              54.305,
+              -37.394,
+              1.209
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -18.54871,
+              6.7265,
+              -4.02144
+            ],
+            "rotation_degrees": [
+              71.576,
+              -54.475,
+              13.875
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -24.17584,
+              10.7265,
+              -5.24143
+            ],
+            "rotation_degrees": [
+              88.847,
+              -71.555,
+              26.54
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -29.80296,
+              13.1265,
+              -6.46141
+            ],
+            "rotation_degrees": [
+              106.119,
+              -88.635,
+              39.205
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -35.43009,
+              13.9265,
+              -7.6814
+            ],
+            "rotation_degrees": [
+              123.39,
+              -105.716,
+              51.871
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -41.05721,
+              13.1265,
+              -8.90139
+            ],
+            "rotation_degrees": [
+              140.661,
+              -122.796,
+              64.536
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -46.68433,
+              10.7265,
+              -10.12137
+            ],
+            "rotation_degrees": [
+              157.933,
+              -139.876,
+              77.201
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -52.31146,
+              6.7265,
+              -11.34136
+            ],
+            "rotation_degrees": [
+              175.204,
+              -156.956,
+              89.867
+            ]
+          },
+          {
+            "age_seconds": 0.8,
+            "position_units": [
+              -57.93858,
+              1.1265,
+              -12.56134
+            ],
+            "rotation_degrees": [
+              192.475,
+              -174.037,
+              102.532
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_18",
+        "size_units": [
+          2.887,
+          2.75,
+          2.119
+        ],
+        "palette_tile_index": 6,
+        "lifetime_seconds": 0.5,
+        "horizontal_radius_bound_units": 54.330927,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -11.17845,
+              1.675,
+              -3.9986
+            ],
+            "rotation_degrees": [
+              17.339,
+              -19.781,
+              -11.0
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -18.74894,
+              4.875,
+              -6.7066
+            ],
+            "rotation_degrees": [
+              34.904,
+              -14.37,
+              -22.909
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -26.31942,
+              6.475,
+              -9.41461
+            ],
+            "rotation_degrees": [
+              52.469,
+              -8.959,
+              -34.819
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -33.8899,
+              6.475,
+              -12.12261
+            ],
+            "rotation_degrees": [
+              70.034,
+              -3.548,
+              -46.729
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -41.46038,
+              4.875,
+              -14.83062
+            ],
+            "rotation_degrees": [
+              87.599,
+              1.864,
+              -58.639
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -49.03086,
+              1.675,
+              -17.53862
+            ],
+            "rotation_degrees": [
+              105.164,
+              7.275,
+              -70.549
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_19",
+        "size_units": [
+          1.966,
+          2.696,
+          1.847
+        ],
+        "palette_tile_index": 7,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 75.247518,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -9.58104,
+              1.648,
+              -5.93819
+            ],
+            "rotation_degrees": [
+              -30.496,
+              -27.967,
+              13.599
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -17.69755,
+              6.048,
+              -10.96868
+            ],
+            "rotation_degrees": [
+              -22.032,
+              -25.727,
+              19.96
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -25.81407,
+              8.848,
+              -15.99918
+            ],
+            "rotation_degrees": [
+              -13.568,
+              -23.487,
+              26.322
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -33.93058,
+              10.048,
+              -21.02968
+            ],
+            "rotation_degrees": [
+              -5.104,
+              -21.247,
+              32.683
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -42.0471,
+              9.648,
+              -26.06018
+            ],
+            "rotation_degrees": [
+              3.36,
+              -19.007,
+              39.044
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -50.16361,
+              7.648,
+              -31.09068
+            ],
+            "rotation_degrees": [
+              11.824,
+              -16.767,
+              45.405
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -58.28013,
+              4.048,
+              -36.12117
+            ],
+            "rotation_degrees": [
+              20.288,
+              -14.527,
+              51.767
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -62.33838,
+              1.648,
+              -38.63642
+            ],
+            "rotation_degrees": [
+              24.52,
+              -13.407,
+              54.947
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_20",
+        "size_units": [
+          1.537,
+          2.683,
+          1.724
+        ],
+        "palette_tile_index": 8,
+        "lifetime_seconds": 0.6,
+        "horizontal_radius_bound_units": 68.653291,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -9.6219,
+              1.6415,
+              -10.129
+            ],
+            "rotation_degrees": [
+              -33.728,
+              46.848,
+              54.666
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -15.6956,
+              5.6415,
+              -16.52281
+            ],
+            "rotation_degrees": [
+              -31.62,
+              40.069,
+              55.037
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -21.76931,
+              8.0415,
+              -22.91661
+            ],
+            "rotation_degrees": [
+              -29.511,
+              33.289,
+              55.409
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -27.84301,
+              8.8415,
+              -29.31042
+            ],
+            "rotation_degrees": [
+              -27.402,
+              26.509,
+              55.78
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -33.91671,
+              8.0415,
+              -35.70422
+            ],
+            "rotation_degrees": [
+              -25.294,
+              19.729,
+              56.152
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -39.99042,
+              5.6415,
+              -42.09803
+            ],
+            "rotation_degrees": [
+              -23.185,
+              12.95,
+              56.523
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -46.06412,
+              1.6415,
+              -48.49183
+            ],
+            "rotation_degrees": [
+              -21.077,
+              6.17,
+              56.894
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_21",
+        "size_units": [
+          2.595,
+          1.48,
+          2.786
+        ],
+        "palette_tile_index": 9,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 76.038748,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -4.47315,
+              1.04,
+              -6.53654
+            ],
+            "rotation_degrees": [
+              31.452,
+              37.426,
+              9.271
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -10.21412,
+              5.44,
+              -14.92573
+            ],
+            "rotation_degrees": [
+              50.96,
+              41.018,
+              13.831
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -15.9551,
+              8.24,
+              -23.31492
+            ],
+            "rotation_degrees": [
+              70.469,
+              44.609,
+              18.392
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -21.69608,
+              9.44,
+              -31.70412
+            ],
+            "rotation_degrees": [
+              89.977,
+              48.201,
+              22.952
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -27.43705,
+              9.04,
+              -40.09331
+            ],
+            "rotation_degrees": [
+              109.485,
+              51.792,
+              27.513
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -33.17803,
+              7.04,
+              -48.4825
+            ],
+            "rotation_degrees": [
+              128.994,
+              55.384,
+              32.073
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -38.919,
+              3.44,
+              -56.8717
+            ],
+            "rotation_degrees": [
+              148.502,
+              58.975,
+              36.633
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -41.78949,
+              1.04,
+              -61.06629
+            ],
+            "rotation_degrees": [
+              158.256,
+              60.771,
+              38.914
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_22",
+        "size_units": [
+          2.574,
+          2.399,
+          1.268
+        ],
+        "palette_tile_index": 10,
+        "lifetime_seconds": 0.8,
+        "horizontal_radius_bound_units": 55.90519,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -2.81885,
+              1.4995,
+              -5.96127
+            ],
+            "rotation_degrees": [
+              10.492,
+              11.638,
+              22.692
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -5.35385,
+              7.0995,
+              -11.32225
+            ],
+            "rotation_degrees": [
+              -5.186,
+              18.932,
+              19.225
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -7.88885,
+              11.0995,
+              -16.68324
+            ],
+            "rotation_degrees": [
+              -20.865,
+              26.226,
+              15.758
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -10.42386,
+              13.4995,
+              -22.04422
+            ],
+            "rotation_degrees": [
+              -36.543,
+              33.519,
+              12.291
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -12.95886,
+              14.2995,
+              -27.4052
+            ],
+            "rotation_degrees": [
+              -52.221,
+              40.813,
+              8.823
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -15.49386,
+              13.4995,
+              -32.76619
+            ],
+            "rotation_degrees": [
+              -67.9,
+              48.107,
+              5.356
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -18.02886,
+              11.0995,
+              -38.12717
+            ],
+            "rotation_degrees": [
+              -83.578,
+              55.401,
+              1.889
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -20.56386,
+              7.0995,
+              -43.48815
+            ],
+            "rotation_degrees": [
+              -99.256,
+              62.694,
+              -1.578
+            ]
+          },
+          {
+            "age_seconds": 0.8,
+            "position_units": [
+              -23.09886,
+              1.4995,
+              -48.84914
+            ],
+            "rotation_degrees": [
+              -114.935,
+              69.988,
+              -5.045
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_23",
+        "size_units": [
+          2.28,
+          1.856,
+          1.408
+        ],
+        "palette_tile_index": 11,
+        "lifetime_seconds": 0.7,
+        "horizontal_radius_bound_units": 59.44778,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -2.32143,
+              1.228,
+              -11.25021
+            ],
+            "rotation_degrees": [
+              16.608,
+              -22.908,
+              -36.8
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -3.65899,
+              6.028,
+              -17.73232
+            ],
+            "rotation_degrees": [
+              18.269,
+              -3.387,
+              -24.894
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -4.99654,
+              9.228,
+              -24.21443
+            ],
+            "rotation_degrees": [
+              19.93,
+              16.134,
+              -12.989
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -6.3341,
+              10.828,
+              -30.69654
+            ],
+            "rotation_degrees": [
+              21.591,
+              35.655,
+              -1.083
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -7.67165,
+              10.828,
+              -37.17866
+            ],
+            "rotation_degrees": [
+              23.252,
+              55.176,
+              10.823
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -9.00921,
+              9.228,
+              -43.66077
+            ],
+            "rotation_degrees": [
+              24.913,
+              74.697,
+              22.728
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              -10.34676,
+              6.028,
+              -50.14288
+            ],
+            "rotation_degrees": [
+              26.574,
+              94.218,
+              34.634
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -11.68432,
+              1.228,
+              -56.625
+            ],
+            "rotation_degrees": [
+              28.235,
+              113.739,
+              46.54
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_24",
+        "size_units": [
+          1.522,
+          1.31,
+          1.688
+        ],
+        "palette_tile_index": 0,
+        "lifetime_seconds": 0.55,
+        "horizontal_radius_bound_units": 57.803262,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -0.48453,
+              0.955,
+              -9.27133
+            ],
+            "rotation_degrees": [
+              -40.729,
+              28.97,
+              47.463
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              -0.93249,
+              4.555,
+              -17.84284
+            ],
+            "rotation_degrees": [
+              -25.971,
+              23.343,
+              56.798
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              -1.38045,
+              6.555,
+              -26.41434
+            ],
+            "rotation_degrees": [
+              -11.214,
+              17.716,
+              66.134
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              -1.8284,
+              6.955,
+              -34.98584
+            ],
+            "rotation_degrees": [
+              3.543,
+              12.09,
+              75.469
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              -2.27636,
+              5.755,
+              -43.55735
+            ],
+            "rotation_degrees": [
+              18.3,
+              6.463,
+              84.805
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              -2.72432,
+              2.955,
+              -52.12885
+            ],
+            "rotation_degrees": [
+              33.057,
+              0.836,
+              94.14
+            ]
+          },
+          {
+            "age_seconds": 0.55,
+            "position_units": [
+              -2.9483,
+              0.955,
+              -56.4146
+            ],
+            "rotation_degrees": [
+              40.436,
+              -1.977,
+              98.808
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_25",
+        "size_units": [
+          2.854,
+          1.567,
+          2.214
+        ],
+        "palette_tile_index": 1,
+        "lifetime_seconds": 0.5,
+        "horizontal_radius_bound_units": 61.995684,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              0.74772,
+              1.0835,
+              -3.4763
+            ],
+            "rotation_degrees": [
+              33.786,
+              -53.736,
+              -13.146
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              3.12267,
+              4.2835,
+              -14.51802
+            ],
+            "rotation_degrees": [
+              23.177,
+              -64.716,
+              -9.873
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              5.49762,
+              5.8835,
+              -25.55974
+            ],
+            "rotation_degrees": [
+              12.568,
+              -75.695,
+              -6.6
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              7.87258,
+              5.8835,
+              -36.60145
+            ],
+            "rotation_degrees": [
+              1.96,
+              -86.674,
+              -3.327
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              10.24753,
+              4.2835,
+              -47.64317
+            ],
+            "rotation_degrees": [
+              -8.649,
+              -97.653,
+              -0.054
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              12.62248,
+              1.0835,
+              -58.68489
+            ],
+            "rotation_degrees": [
+              -19.258,
+              -108.633,
+              3.219
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_26",
+        "size_units": [
+          2.556,
+          2.576,
+          1.681
+        ],
+        "palette_tile_index": 2,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 70.767343,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              1.60455,
+              1.588,
+              -3.44232
+            ],
+            "rotation_degrees": [
+              -6.457,
+              -43.993,
+              -19.382
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              5.82741,
+              5.988,
+              -12.50181
+            ],
+            "rotation_degrees": [
+              -21.614,
+              -51.817,
+              -31.425
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              10.05026,
+              8.788,
+              -21.56131
+            ],
+            "rotation_degrees": [
+              -36.771,
+              -59.642,
+              -43.468
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              14.27312,
+              9.988,
+              -30.62081
+            ],
+            "rotation_degrees": [
+              -51.928,
+              -67.466,
+              -55.511
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              18.49597,
+              9.588,
+              -39.6803
+            ],
+            "rotation_degrees": [
+              -67.085,
+              -75.29,
+              -67.553
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              22.71883,
+              7.588,
+              -48.7398
+            ],
+            "rotation_degrees": [
+              -82.242,
+              -83.115,
+              -79.596
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              26.94169,
+              3.988,
+              -57.7993
+            ],
+            "rotation_degrees": [
+              -97.399,
+              -90.939,
+              -91.639
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              29.05311,
+              1.588,
+              -62.32904
+            ],
+            "rotation_degrees": [
+              -104.978,
+              -94.852,
+              -97.66
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_27",
+        "size_units": [
+          1.374,
+          2.103,
+          2.127
+        ],
+        "palette_tile_index": 3,
+        "lifetime_seconds": 0.6,
+        "horizontal_radius_bound_units": 52.806451,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              2.68786,
+              1.3515,
+              -3.82501
+            ],
+            "rotation_degrees": [
+              32.06,
+              3.213,
+              36.048
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              7.14233,
+              5.3515,
+              -10.16404
+            ],
+            "rotation_degrees": [
+              13.802,
+              -3.916,
+              55.03
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              11.5968,
+              7.7515,
+              -16.50306
+            ],
+            "rotation_degrees": [
+              -4.455,
+              -11.044,
+              74.013
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              16.05127,
+              8.5515,
+              -22.84208
+            ],
+            "rotation_degrees": [
+              -22.713,
+              -18.172,
+              92.995
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              20.50574,
+              7.7515,
+              -29.18111
+            ],
+            "rotation_degrees": [
+              -40.97,
+              -25.3,
+              111.977
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              24.96021,
+              5.3515,
+              -35.52013
+            ],
+            "rotation_degrees": [
+              -59.228,
+              -32.428,
+              130.96
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              29.41468,
+              1.3515,
+              -41.85915
+            ],
+            "rotation_degrees": [
+              -77.485,
+              -39.556,
+              149.942
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_28",
+        "size_units": [
+          1.358,
+          2.234,
+          2.136
+        ],
+        "palette_tile_index": 4,
+        "lifetime_seconds": 0.75,
+        "horizontal_radius_bound_units": 58.241796,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              6.15973,
+              1.417,
+              -5.60569
+            ],
+            "rotation_degrees": [
+              51.404,
+              -33.564,
+              -24.256
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              10.91528,
+              6.617,
+              -9.9335
+            ],
+            "rotation_degrees": [
+              66.903,
+              -48.23,
+              -19.985
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              15.67083,
+              10.217,
+              -14.26131
+            ],
+            "rotation_degrees": [
+              82.402,
+              -62.896,
+              -15.713
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              20.42638,
+              12.217,
+              -18.58912
+            ],
+            "rotation_degrees": [
+              97.901,
+              -77.562,
+              -11.442
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              25.18193,
+              12.617,
+              -22.91693
+            ],
+            "rotation_degrees": [
+              113.4,
+              -92.228,
+              -7.171
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              29.93748,
+              11.417,
+              -27.24474
+            ],
+            "rotation_degrees": [
+              128.9,
+              -106.894,
+              -2.899
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              34.69302,
+              8.617,
+              -31.57255
+            ],
+            "rotation_degrees": [
+              144.399,
+              -121.56,
+              1.372
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              39.44857,
+              4.217,
+              -35.90036
+            ],
+            "rotation_degrees": [
+              159.898,
+              -136.226,
+              5.643
+            ]
+          },
+          {
+            "age_seconds": 0.75,
+            "position_units": [
+              41.82635,
+              1.417,
+              -38.06427
+            ],
+            "rotation_degrees": [
+              167.648,
+              -143.559,
+              7.779
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_29",
+        "size_units": [
+          1.765,
+          2.745,
+          2.158
+        ],
+        "palette_tile_index": 5,
+        "lifetime_seconds": 0.5,
+        "horizontal_radius_bound_units": 52.761753,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              8.15266,
+              1.6725,
+              -6.01595
+            ],
+            "rotation_degrees": [
+              -11.323,
+              -7.571,
+              -46.945
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              14.69821,
+              4.8725,
+              -10.84598
+            ],
+            "rotation_degrees": [
+              -15.663,
+              4.1,
+              -67.623
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              21.24375,
+              6.4725,
+              -15.67602
+            ],
+            "rotation_degrees": [
+              -20.003,
+              15.771,
+              -88.301
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              27.7893,
+              6.4725,
+              -20.50606
+            ],
+            "rotation_degrees": [
+              -24.342,
+              27.442,
+              -108.98
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              34.33484,
+              4.8725,
+              -25.3361
+            ],
+            "rotation_degrees": [
+              -28.682,
+              39.113,
+              -129.658
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              40.88039,
+              1.6725,
+              -30.16614
+            ],
+            "rotation_degrees": [
+              -33.022,
+              50.784,
+              -150.336
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_30",
+        "size_units": [
+          2.573,
+          1.715,
+          2.402
+        ],
+        "palette_tile_index": 6,
+        "lifetime_seconds": 0.65,
+        "horizontal_radius_bound_units": 61.674506,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              9.2184,
+              1.1575,
+              -3.85852
+            ],
+            "rotation_degrees": [
+              25.724,
+              -21.629,
+              19.436
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              16.27494,
+              5.5575,
+              -6.81216
+            ],
+            "rotation_degrees": [
+              35.991,
+              -2.403,
+              37.311
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              23.33148,
+              8.3575,
+              -9.7658
+            ],
+            "rotation_degrees": [
+              46.259,
+              16.823,
+              55.186
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              30.38802,
+              9.5575,
+              -12.71943
+            ],
+            "rotation_degrees": [
+              56.527,
+              36.049,
+              73.061
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              37.44456,
+              9.1575,
+              -15.67307
+            ],
+            "rotation_degrees": [
+              66.794,
+              55.275,
+              90.936
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              44.5011,
+              7.1575,
+              -18.62671
+            ],
+            "rotation_degrees": [
+              77.062,
+              74.501,
+              108.811
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              51.55764,
+              3.5575,
+              -21.58035
+            ],
+            "rotation_degrees": [
+              87.329,
+              93.727,
+              126.686
+            ]
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              55.08591,
+              1.1575,
+              -23.05717
+            ],
+            "rotation_degrees": [
+              92.463,
+              103.34,
+              135.623
+            ]
+          }
+        ]
+      },
+      {
+        "id": "debris_31",
+        "size_units": [
+          1.589,
+          1.467,
+          2.225
+        ],
+        "palette_tile_index": 7,
+        "lifetime_seconds": 0.8,
+        "horizontal_radius_bound_units": 66.326231,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              6.83041,
+              1.0335,
+              -1.3645
+            ],
+            "rotation_degrees": [
+              54.663,
+              -45.865,
+              -31.795
+            ]
+          },
+          {
+            "age_seconds": 0.1,
+            "position_units": [
+              13.91658,
+              6.6335,
+              -2.78008
+            ],
+            "rotation_degrees": [
+              73.795,
+              -32.435,
+              -19.082
+            ]
+          },
+          {
+            "age_seconds": 0.2,
+            "position_units": [
+              21.00275,
+              10.6335,
+              -4.19567
+            ],
+            "rotation_degrees": [
+              92.927,
+              -19.005,
+              -6.369
+            ]
+          },
+          {
+            "age_seconds": 0.3,
+            "position_units": [
+              28.08891,
+              13.0335,
+              -5.61126
+            ],
+            "rotation_degrees": [
+              112.058,
+              -5.575,
+              6.345
+            ]
+          },
+          {
+            "age_seconds": 0.4,
+            "position_units": [
+              35.17508,
+              13.8335,
+              -7.02685
+            ],
+            "rotation_degrees": [
+              131.19,
+              7.854,
+              19.058
+            ]
+          },
+          {
+            "age_seconds": 0.5,
+            "position_units": [
+              42.26125,
+              13.0335,
+              -8.44244
+            ],
+            "rotation_degrees": [
+              150.322,
+              21.284,
+              31.771
+            ]
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              49.34742,
+              10.6335,
+              -9.85803
+            ],
+            "rotation_degrees": [
+              169.453,
+              34.714,
+              44.484
+            ]
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              56.43359,
+              6.6335,
+              -11.27362
+            ],
+            "rotation_degrees": [
+              188.585,
+              48.143,
+              57.197
+            ]
+          },
+          {
+            "age_seconds": 0.8,
+            "position_units": [
+              63.51976,
+              1.0335,
+              -12.68921
+            ],
+            "rotation_degrees": [
+              207.717,
+              61.573,
+              69.911
+            ]
+          }
+        ]
+      }
+    ],
+    "maximum_horizontal_radius_bound_units": 76.038748,
+    "maximum_horizontal_radius_bound_blocks": 4.752422
+  },
+  "impact_dust": {
+    "texture": "earthshatter_dust.png",
+    "frame_size": [
+      32,
+      32
+    ],
+    "frame_count": 8,
+    "layout": "horizontal",
+    "instances": [
+      {
+        "id": "impact_dust_00",
+        "size_units": 10.156,
+        "lifetime_seconds": 0.6,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.3,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              11.12276,
+              0.25,
+              -1.4063
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.09,
+            "position_units": [
+              24.13386,
+              1.06718,
+              -3.05134
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.21,
+            "position_units": [
+              39.10743,
+              1.85381,
+              -4.94451
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.39,
+            "position_units": [
+              55.9743,
+              1.85381,
+              -7.07706
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              65.021,
+              0.25,
+              -8.22087
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_01",
+        "size_units": 10.787,
+        "lifetime_seconds": 0.65,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.325,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              16.26032,
+              0.25,
+              7.27271
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.0975,
+            "position_units": [
+              26.80155,
+              1.06718,
+              11.98745
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.2275,
+            "position_units": [
+              38.93271,
+              1.85381,
+              17.41332
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.4225,
+            "position_units": [
+              52.59778,
+              1.85381,
+              23.52525
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              59.92716,
+              0.25,
+              26.80345
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_02",
+        "size_units": 7.931,
+        "lifetime_seconds": 0.6,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.3,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              10.22908,
+              0.25,
+              14.5183
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.09,
+            "position_units": [
+              15.7513,
+              1.06718,
+              22.35608
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.21,
+            "position_units": [
+              22.10645,
+              1.85381,
+              31.37605
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.39,
+            "position_units": [
+              29.26516,
+              1.85381,
+              41.53653
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.6,
+            "position_units": [
+              33.1048,
+              0.25,
+              46.98619
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_03",
+        "size_units": 8.106,
+        "lifetime_seconds": 0.65,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.325,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              -2.11961,
+              0.25,
+              17.50765
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.0975,
+            "position_units": [
+              -3.51238,
+              1.06718,
+              29.0117
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.2275,
+            "position_units": [
+              -5.11523,
+              1.85381,
+              42.2509
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.4225,
+            "position_units": [
+              -6.92074,
+              1.85381,
+              57.16411
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -7.88914,
+              0.25,
+              65.16295
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_04",
+        "size_units": 9.495,
+        "lifetime_seconds": 0.75,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.375,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              -9.67825,
+              0.25,
+              14.53729
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.1125,
+            "position_units": [
+              -16.09442,
+              1.06718,
+              24.17475
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.2625,
+            "position_units": [
+              -23.47834,
+              1.85381,
+              35.26582
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.4875,
+            "position_units": [
+              -31.7959,
+              1.85381,
+              47.75929
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.75,
+            "position_units": [
+              -36.2571,
+              0.25,
+              54.46027
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_05",
+        "size_units": 10.656,
+        "lifetime_seconds": 0.65,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.325,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              -13.27436,
+              0.25,
+              9.51779
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.0975,
+            "position_units": [
+              -21.42826,
+              1.06718,
+              15.36419
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.2275,
+            "position_units": [
+              -30.81202,
+              1.85381,
+              22.09241
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.4225,
+            "position_units": [
+              -41.3823,
+              1.85381,
+              29.67135
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -47.05176,
+              0.25,
+              33.73639
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_06",
+        "size_units": 9.018,
+        "lifetime_seconds": 0.7,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.35,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              -18.95273,
+              0.25,
+              -0.83678
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.105,
+            "position_units": [
+              -29.84293,
+              1.06718,
+              -1.3176
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.245,
+            "position_units": [
+              -42.3757,
+              1.85381,
+              -1.87094
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.455,
+            "position_units": [
+              -56.49315,
+              1.85381,
+              -2.49424
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -64.06517,
+              0.25,
+              -2.82855
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_07",
+        "size_units": 10.131,
+        "lifetime_seconds": 0.65,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.325,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              -11.71255,
+              0.25,
+              -4.76355
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.0975,
+            "position_units": [
+              -23.82775,
+              1.06718,
+              -9.69086
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.2275,
+            "position_units": [
+              -37.77029,
+              1.85381,
+              -15.36136
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.4225,
+            "position_units": [
+              -53.47576,
+              1.85381,
+              -21.74886
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              -61.89953,
+              0.25,
+              -25.17485
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_08",
+        "size_units": 9.601,
+        "lifetime_seconds": 0.7,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.35,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              -10.09979,
+              0.25,
+              -13.65798
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.105,
+            "position_units": [
+              -16.8318,
+              1.06718,
+              -22.7617
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.245,
+            "position_units": [
+              -24.5792,
+              1.85381,
+              -33.23853
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.455,
+            "position_units": [
+              -33.30621,
+              1.85381,
+              -45.04009
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              -37.98702,
+              0.25,
+              -51.36996
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_09",
+        "size_units": 10.112,
+        "lifetime_seconds": 0.75,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.375,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              1.59841,
+              0.25,
+              -14.1349
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.1125,
+            "position_units": [
+              2.91817,
+              1.06718,
+              -25.80559
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.2625,
+            "position_units": [
+              4.43699,
+              1.85381,
+              -39.23659
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.4875,
+            "position_units": [
+              6.14784,
+              1.85381,
+              -54.36583
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.75,
+            "position_units": [
+              7.06548,
+              0.25,
+              -62.48054
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_10",
+        "size_units": 10.32,
+        "lifetime_seconds": 0.7,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.35,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              6.5746,
+              0.25,
+              -14.58237
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.105,
+            "position_units": [
+              10.96689,
+              1.06718,
+              -24.32442
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.245,
+            "position_units": [
+              16.02167,
+              1.85381,
+              -35.53586
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.455,
+            "position_units": [
+              21.7156,
+              1.85381,
+              -48.16492
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.7,
+            "position_units": [
+              24.76959,
+              0.25,
+              -54.93863
+            ],
+            "scale": 0.68589
+          }
+        ]
+      },
+      {
+        "id": "impact_dust_11",
+        "size_units": 10.497,
+        "lifetime_seconds": 0.65,
+        "early_sprite_frame": 2,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.325,
+        "samples": [
+          {
+            "age_seconds": 0.0,
+            "position_units": [
+              11.97248,
+              0.25,
+              -6.05575
+            ],
+            "scale": 0.3
+          },
+          {
+            "age_seconds": 0.0975,
+            "position_units": [
+              22.27983,
+              1.06718,
+              -11.26927
+            ],
+            "scale": 0.63144
+          },
+          {
+            "age_seconds": 0.2275,
+            "position_units": [
+              34.14185,
+              1.85381,
+              -17.26915
+            ],
+            "scale": 0.98372
+          },
+          {
+            "age_seconds": 0.4225,
+            "position_units": [
+              47.50373,
+              1.85381,
+              -24.02767
+            ],
+            "scale": 1.13846
+          },
+          {
+            "age_seconds": 0.65,
+            "position_units": [
+              54.6705,
+              0.25,
+              -27.65267
+            ],
+            "scale": 0.68589
+          }
+        ]
+      }
+    ]
+  },
+  "takeoff_dust": {
+    "texture": "earthshatter_dust.png",
+    "frame_size": [
+      32,
+      32
+    ],
+    "frame_count": 8,
+    "layout": "horizontal",
+    "origin": "起跳脚边固定原点",
+    "duration_seconds": 0.25,
+    "instances": [
+      {
+        "id": "takeoff_dust_00",
+        "size_units": 5.0,
+        "spawn_position_units": [
+          -2.2,
+          0.18,
+          0
+        ],
+        "lifetime_seconds": 0.25,
+        "early_sprite_frame": 1,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.12,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              -2.2,
+              0.18,
+              0
+            ],
+            "scale": 0.2
+          },
+          {
+            "age_seconds": 0.05,
+            "position_units": [
+              -2.64,
+              0.5,
+              0.3
+            ],
+            "scale": 0.65
+          },
+          {
+            "age_seconds": 0.12,
+            "position_units": [
+              -3.3000000000000003,
+              0.65,
+              0.5
+            ],
+            "scale": 1
+          },
+          {
+            "age_seconds": 0.25,
+            "position_units": [
+              -4.4,
+              0.8,
+              0.8
+            ],
+            "scale": 1.2
+          }
+        ]
+      },
+      {
+        "id": "takeoff_dust_01",
+        "size_units": 5.0,
+        "spawn_position_units": [
+          2.2,
+          0.18,
+          0
+        ],
+        "lifetime_seconds": 0.25,
+        "early_sprite_frame": 1,
+        "late_sprite_frame": 5,
+        "switch_age_seconds": 0.12,
+        "samples": [
+          {
+            "age_seconds": 0,
+            "position_units": [
+              2.2,
+              0.18,
+              0
+            ],
+            "scale": 0.2
+          },
+          {
+            "age_seconds": 0.05,
+            "position_units": [
+              2.64,
+              0.5,
+              0.3
+            ],
+            "scale": 0.65
+          },
+          {
+            "age_seconds": 0.12,
+            "position_units": [
+              3.3000000000000003,
+              0.65,
+              0.5
+            ],
+            "scale": 1
+          },
+          {
+            "age_seconds": 0.25,
+            "position_units": [
+              4.4,
+              0.8,
+              0.8
+            ],
+            "scale": 1.2
+          }
+        ]
+      }
+    ]
+  },
+  "preview_material_rules": {
+    "cube_palette_uv": "单色块复用为有意的均匀颜色采样",
+    "ground": "仅示意地面网格，不是技能几何或需放置的新方块",
+    "effect_geometry": "可编辑预览资源；未来代码按独立纹理与实例数据绘制"
+  },
+  "native_effect_clip": "animation.traveler.earthshatter_fx",
+  "preview_length_seconds": 5.6
+}

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "  P",
+    "PPP",
+    "S S"
+  ],
+  "key": {
+    "P": {"item": "minecraft:oak_planks"},
+    "S": {"item": "minecraft:stick"}
+  },
+  "result": {
+    "id": "traveler:golden_highback_chair",
+    "count": 1
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "sources": [
+    { "type": "minecraft:single", "resource": "minecraft:mob_effect/wither", "sprite": "traveler:decay" }
+  ]
+}

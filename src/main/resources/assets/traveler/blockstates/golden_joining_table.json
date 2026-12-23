@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "north=false,east=false,south=false,west=false": {"model": "traveler:block/golden_joining_table/n0e0s0w0"},
+    "north=false,east=false,south=false,west=true": {"model": "traveler:block/golden_joining_table/n0e0s0w1"},
+    "north=false,east=false,south=true,west=false": {"model": "traveler:block/golden_joining_table/n0e0s1w0"},
+    "north=false,east=false,south=true,west=true": {"model": "traveler:block/golden_joining_table/n0e0s1w1"},
+    "north=false,east=true,south=false,west=false": {"model": "traveler:block/golden_joining_table/n0e1s0w0"},
+    "north=false,east=true,south=false,west=true": {"model": "traveler:block/golden_joining_table/n0e1s0w1"},
+    "north=false,east=true,south=true,west=false": {"model": "traveler:block/golden_joining_table/n0e1s1w0"},
+    "north=false,east=true,south=true,west=true": {"model": "traveler:block/golden_joining_table/n0e1s1w1"},
+    "north=true,east=false,south=false,west=false": {"model": "traveler:block/golden_joining_table/n1e0s0w0"},
+    "north=true,east=false,south=false,west=true": {"model": "traveler:block/golden_joining_table/n1e0s0w1"},
+    "north=true,east=false,south=true,west=false": {"model": "traveler:block/golden_joining_table/n1e0s1w0"},
+    "north=true,east=false,south=true,west=true": {"model": "traveler:block/golden_joining_table/n1e0s1w1"},
+    "north=true,east=true,south=false,west=false": {"model": "traveler:block/golden_joining_table/n1e1s0w0"},
+    "north=true,east=true,south=false,west=true": {"model": "traveler:block/golden_joining_table/n1e1s0w1"},
+    "north=true,east=true,south=true,west=false": {"model": "traveler:block/golden_joining_table/n1e1s1w0"},
+    "north=true,east=true,south=true,west=true": {"model": "traveler:block/golden_joining_table/n1e1s1w1"}
+  }
+}
