@@ -301,7 +301,7 @@ public final class TravelerWorksiteNetwork {
         var draft = TravelerWorksiteSetup.current(player, traveler);
         var bound = TravelerWorksites.view(traveler);
         PacketDistributor.sendToPlayer(player, new State(menuId,
-                TravelerConfig.WORKSITE_CHUNK_LIMIT.get(), TravelerConfig.WORKSITE_OWNER_LIMIT.get(),
+                TravelerConfig.WORKSITE_CHUNK_LIMIT.get(), TravelerConfig.worksiteOwnerLimit(),
                 TravelerConfig.WORKSITE_MEMBER_LIMIT.get(),
                 TravelerWorksites.get(player.serverLevel()).views(player),
                 bound == null ? null : bound.id(), draft == null ? NO_TOKEN : draft.token,

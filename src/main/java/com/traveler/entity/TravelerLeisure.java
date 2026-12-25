@@ -139,15 +139,32 @@ public final class TravelerLeisure extends Goal {
     }
 
     private boolean nightTime() {
-        return Math.floorMod(traveler.level().getDayTime(), 24000L) >= 12000L;
+        return TravelerSchedule.evening(traveler);
+    }
+
+    /** 工作同伴傍晚坐椅时段：18:00-21:00 有椅子即可坐；21:00 后只有未绑定床时才继续坐到次日工作。 */
+    private boolean workSitPeriod() {
+        if (traveler.getMovement().getMode() != TravelerMovement.Mode.WORK || getBinding() == null) {
+            return false;
+        }
+        if (!TravelerSchedule.evening(traveler) || traveler.getWork().isEveningDeliveryPending()) {
+            return false;
+        }
+        return !TravelerSchedule.bedtime(traveler) || traveler.getSleep().getBinding() == null;
     }
 
     private boolean canRelax() {
         if (!(traveler.level() instanceof ServerLevel level) || !traveler.isRecruited() || !traveler.isAlive()
-                || traveler.isNoAi() || traveler.getMovement().getMode() != TravelerMovement.Mode.LEISURE || nightTime()
-                || traveler.getTarget() != null || traveler.isSkillCasting() || traveler.isSleeping()
+                || traveler.isNoAi() || traveler.getTarget() != null || traveler.isSkillCasting() || traveler.isSleeping()
                 || traveler.isPassenger() && !(traveler.getVehicle() instanceof ChairSeatEntity)
                 || traveler.isVehicle() || traveler.isLeashed() || traveler.isInWaterOrBubble() || traveler.isInLava()) {
+            return false;
+        }
+        TravelerMovement.Mode mode = traveler.getMovement().getMode();
+        if (mode == TravelerMovement.Mode.WORK) {
+            return workSitPeriod();
+        }
+        if (mode != TravelerMovement.Mode.LEISURE || nightTime()) {
             return false;
         }
         ServerPlayer owner = traveler.ownerId().map(level.getServer().getPlayerList()::getPlayer).orElse(null);
@@ -173,10 +190,13 @@ public final class TravelerLeisure extends Goal {
                 status = Status.SITTING;
             }
         }
-        if (traveler.getMovement().getMode() != TravelerMovement.Mode.LEISURE || !traveler.isRecruited()) {
+        TravelerMovement.Mode mode = traveler.getMovement().getMode();
+        if ((mode != TravelerMovement.Mode.LEISURE && mode != TravelerMovement.Mode.WORK) || !traveler.isRecruited()) {
             status = Status.INACTIVE;
-        } else if (nightTime()) {
+        } else if (mode == TravelerMovement.Mode.LEISURE && nightTime()) {
             status = Status.NIGHTTIME;
+        } else if (mode == TravelerMovement.Mode.WORK && !workSitPeriod()) {
+            status = Status.INACTIVE;
         } else if (!canRelax() || sitCooldownTicks > 0) {
             status = Status.INTERRUPTED;
         } else if (!traveler.isPassenger() && !traveler.getMovement().isWithinSleepBoundary(traveler.position())) {

@@ -1,6 +1,7 @@
 package com.traveler.worksite;
 
 import com.traveler.TravelerConfig;
+import com.traveler.compat.TravelerFarmersDelight;
 import com.traveler.entity.TravelerEntity;
 import com.traveler.entity.TravelerProgression.Profession;
 import com.traveler.inventory.TravelerMenu;
@@ -149,7 +150,8 @@ public final class TravelerWorksiteSetup {
             return selectLifeBlock(player, draft, pos);
         }
         boolean farmer = draft.profession == Profession.FARMER;
-        boolean container = level.getBlockEntity(pos) instanceof Container;
+        boolean container = !TravelerWorkInventory.containerPositions(level, pos,
+                point -> selectable(player, point)).isEmpty();
         if (draft.storage == null || container && (farmer || draft.workplace != null)) {
             if (!container) {
                 message(player, "storage");
@@ -286,7 +288,9 @@ public final class TravelerWorksiteSetup {
             }
             case PROCESSOR -> {
                 var state = player.serverLevel().getBlockState(pos);
-                if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)) {
+                if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)
+                        && !TravelerFarmersDelight.isCookingPot(state)
+                        && !TravelerFarmersDelight.isCuttingBoard(state)) {
                     message(player, "processor");
                     return true;
                 }

@@ -1,19 +1,28 @@
 package com.traveler.worksite;
 
+import com.traveler.compat.TravelerFarmersDelight;
 import com.traveler.entity.TravelerEntity;
 import com.traveler.entity.TravelerProgression.Profession;
 import com.traveler.entity.TravelerWork.Status;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.AbstractCookingRecipe;
@@ -21,6 +30,7 @@ import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeManager;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
@@ -30,12 +40,16 @@ import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.item.crafting.SmokingRecipe;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.neoforged.neoforge.capabilities.Capabilities;
 import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.items.IItemHandler;
 
 public final class TravelerCooking {
     private static final int MAX_FURNACE_BATCH = 16;
 
-    private enum Kind { CRAFT, LOAD, REFUEL, UNLOAD, REMAINDER }
+    private enum Kind { CRAFT, LOAD, REFUEL, UNLOAD, REMAINDER, POT_LOAD, POT_UNLOAD, BOARD }
 
     private record FuelSupply(ItemStack stack, int available, int burnTime, int carried) {
         ItemStack fromSupplies(ItemStack fuel) {
@@ -50,9 +64,11 @@ public final class TravelerCooking {
 
     private record Source(@Nullable BlockPos pos, int slot, ItemStack stack) { }
 
+    private record ToolRef(int slot, @Nullable Container container) { }
+
     private record Plan(Kind kind, BlockPos device, ResourceLocation recipe, List<ItemStack> grid,
             int width, int height, List<ItemStack> consumed, List<ItemStack> products,
-            List<ItemStack> remainders, ItemStack fuel, ItemStack personalFuel) { }
+            List<ItemStack> remainders, ItemStack fuel, ItemStack personalFuel, ItemStack container, ItemStack tool) { }
 
     private final TravelerEntity traveler;
     private final TravelerWorkInventory inventory;
@@ -68,6 +84,7 @@ public final class TravelerCooking {
     private int returnCursor;
     private int actionTicks;
     private int generation;
+    private final Map<BlockPos, List<ItemStack>> potRemainders = new HashMap<>();
     private boolean queued;
     private Status idle = Status.CHEF_NO_RECIPE;
 
@@ -82,6 +99,38 @@ public final class TravelerCooking {
 
     public boolean hasTask() {
         return plan != null;
+    }
+
+    public CompoundTag save() {
+        CompoundTag tag = new CompoundTag();
+        ListTag entries = new ListTag();
+        for (var entry : potRemainders.entrySet()) {
+            if (entry.getValue().isEmpty()) continue;
+            CompoundTag row = new CompoundTag();
+            row.putLong("Pos", entry.getKey().asLong());
+            ListTag items = new ListTag();
+            for (ItemStack stack : entry.getValue()) items.add(stack.save(traveler.registryAccess()));
+            row.put("Items", items);
+            entries.add(row);
+        }
+        tag.put("PotRemainders", entries);
+        return tag;
+    }
+
+    public void load(CompoundTag tag) {
+        potRemainders.clear();
+        ListTag entries = tag.getList("PotRemainders", Tag.TAG_COMPOUND);
+        for (int i = 0; i < entries.size(); i++) {
+            CompoundTag row = entries.getCompound(i);
+            BlockPos pos = BlockPos.of(row.getLong("Pos"));
+            ListTag items = row.getList("Items", Tag.TAG_COMPOUND);
+            List<ItemStack> stacks = new ArrayList<>();
+            for (int j = 0; j < items.size(); j++) {
+                ItemStack stack = ItemStack.parseOptional(traveler.registryAccess(), items.getCompound(j));
+                if (!stack.isEmpty()) stacks.add(stack);
+            }
+            if (!stacks.isEmpty()) potRemainders.put(pos, stacks);
+        }
     }
 
     public void interrupt() {
@@ -195,8 +244,9 @@ public final class TravelerCooking {
         }
         Status active = switch (plan.kind()) {
             case CRAFT -> Status.CHEF_CRAFTING;
-            case LOAD, REFUEL -> Status.CHEF_LOADING;
-            case UNLOAD, REMAINDER -> Status.CHEF_COLLECTING;
+            case BOARD -> Status.CHEF_CRAFTING;
+            case LOAD, REFUEL, POT_LOAD -> Status.CHEF_LOADING;
+            case UNLOAD, REMAINDER, POT_UNLOAD -> Status.CHEF_COLLECTING;
         };
         if (!approach.test(plan.device(), active)) return;
         traveler.getLookControl().setLookAt(net.minecraft.world.phys.Vec3.atCenterOf(plan.device()));
@@ -259,14 +309,20 @@ public final class TravelerCooking {
     private boolean validDevice(BlockPos pos) {
         if (!settings.processors().contains(pos) || !TravelerWorksites.contains(traveler, pos)) return false;
         var state = traveler.level().getBlockState(pos);
-        return state.is(Blocks.CRAFTING_TABLE) || (state.is(Blocks.FURNACE) || state.is(Blocks.SMOKER))
+        return state.is(Blocks.CRAFTING_TABLE) || TravelerFarmersDelight.isCookingPot(state)
+                || TravelerFarmersDelight.isCuttingBoard(state)
+                || (state.is(Blocks.FURNACE) || state.is(Blocks.SMOKER))
                 && traveler.level().getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity;
     }
 
     private boolean deviceMatches(Plan current) {
         BlockPos pos = current.device();
         if (!validDevice(pos)) return false;
-        boolean table = traveler.level().getBlockState(pos).is(Blocks.CRAFTING_TABLE);
+        var state = traveler.level().getBlockState(pos);
+        if (TravelerFarmersDelight.isCookingPot(state)) return potDeviceMatches(current);
+        if (TravelerFarmersDelight.isCuttingBoard(state)) return boardDeviceMatches(current);
+        if (current.kind() == Kind.POT_LOAD || current.kind() == Kind.POT_UNLOAD || current.kind() == Kind.BOARD) return false;
+        boolean table = state.is(Blocks.CRAFTING_TABLE);
         if (current.kind() == Kind.CRAFT || table) return current.kind() == Kind.CRAFT && table;
         if (current.kind() != Kind.UNLOAD && current.kind() != Kind.REMAINDER) {
             if (!current.fuel().isEmpty() && fuelPriority(current.fuel()) == 0) {
@@ -283,6 +339,90 @@ public final class TravelerCooking {
         }
         ItemStack remainder = furnace.getItem(1);
         return ItemStack.matches(remainder, current.remainders().getFirst()) && removableRemainder(pos, furnace, remainder);
+    }
+
+    private boolean potDeviceMatches(Plan current) {
+        IItemHandler output = potOutput(current.device());
+        if (output == null) return false;
+        if (current.kind() == Kind.POT_UNLOAD) {
+            ItemStack result = output.getStackInSlot(8);
+            return meal(result) && !current.products().isEmpty()
+                    && ItemStack.isSameItemSameComponents(result, current.products().getFirst());
+        }
+        if (current.kind() != Kind.POT_LOAD) return false;
+        for (int slot = 0; slot <= 8; slot++) {
+            if (!output.getStackInSlot(slot).isEmpty()) return false;
+        }
+        return TravelerFarmersDelight.isPotHeated((ServerLevel) traveler.level(), current.device());
+    }
+
+    @Nullable
+    private IItemHandler potInput(BlockPos pos) {
+        return traveler.level().getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.UP);
+    }
+
+    @Nullable
+    private IItemHandler potOutput(BlockPos pos) {
+        return traveler.level().getCapability(Capabilities.ItemHandler.BLOCK, pos, Direction.DOWN);
+    }
+
+    private boolean boardDeviceMatches(Plan current) {
+        if (current.kind() != Kind.BOARD) return false;
+        IItemHandler board = boardHandler(current.device());
+        if (board == null || !board.getStackInSlot(0).isEmpty()) return false;
+        BlockEntity blockEntity = traveler.level().getBlockEntity(current.device());
+        if (blockEntity == null || TravelerFarmersDelight.cuttingBoardCarving(blockEntity)) return false;
+        return findBoardTool(current.tool()) != null;
+    }
+
+    @Nullable
+    private IItemHandler boardHandler(BlockPos pos) {
+        return traveler.level().getCapability(Capabilities.ItemHandler.BLOCK, pos, null);
+    }
+
+    @Nullable
+    private ToolRef findBoardTool(ItemStack expected) {
+        int slot = inventory.findToolSlot(stack -> ItemStack.isSameItemSameComponents(stack, expected));
+        if (slot >= 0) return new ToolRef(slot, null);
+        for (BlockPos pos : settings.inputs()) {
+            Container container = input(pos);
+            if (container == null) continue;
+            for (int index = 0; index < container.getContainerSize(); index++) {
+                ItemStack stack = container.getItem(index);
+                if (!stack.isEmpty() && ItemStack.isSameItemSameComponents(stack, expected)) {
+                    return new ToolRef(index, container);
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private ItemStack findBoardToolForRecipe(Recipe<?> recipe) {
+        int slot = inventory.findToolSlot(stack -> TravelerFarmersDelight.cuttingToolMatches(recipe, stack));
+        if (slot >= 0) return inventory.toolStack(slot).copy();
+        for (BlockPos pos : settings.inputs()) {
+            Container container = input(pos);
+            if (container == null) continue;
+            for (int index = 0; index < container.getContainerSize(); index++) {
+                ItemStack stack = container.getItem(index);
+                if (!stack.isEmpty() && TravelerFarmersDelight.cuttingToolMatches(recipe, stack)) return stack.copy();
+            }
+        }
+        return null;
+    }
+
+    private ItemStack toolAt(ToolRef ref) {
+        return ref.container() != null ? ref.container().getItem(ref.slot()) : inventory.toolStack(ref.slot());
+    }
+
+    private void setTool(ToolRef ref, ItemStack stack) {
+        if (ref.container() != null) {
+            ref.container().setItem(ref.slot(), stack);
+            ref.container().setChanged();
+        } else {
+            inventory.setToolStack(ref.slot(), stack);
+        }
     }
 
     private boolean removableRemainder(BlockPos pos, AbstractFurnaceBlockEntity furnace, ItemStack stack) {
@@ -431,10 +571,15 @@ public final class TravelerCooking {
             BlockPos device = processors.get(index);
             if (!validDevice(device)) continue;
             boolean selected;
-            if (traveler.level().getBlockState(device).is(Blocks.CRAFTING_TABLE)) {
+            var state = traveler.level().getBlockState(device);
+            if (state.is(Blocks.CRAFTING_TABLE)) {
                 if (checkedCraft) continue;
                 checkedCraft = true;
                 selected = selectCraft(device, sources);
+            } else if (TravelerFarmersDelight.isCookingPot(state)) {
+                selected = selectCookingPot(device, sources);
+            } else if (TravelerFarmersDelight.isCuttingBoard(state)) {
+                selected = selectCookingBoard(device, sources);
             } else {
                 selected = selectFurnace(device, sources);
             }
@@ -474,7 +619,145 @@ public final class TravelerCooking {
             }
             List<ItemStack> consumed = grid.stream().filter(stack -> !stack.isEmpty()).map(ItemStack::copy).toList();
             if (claim(new Plan(Kind.CRAFT, device, holder.id(), grid, width, height, consumed,
-                    List.of(result.copy()), remainder, ItemStack.EMPTY, ItemStack.EMPTY))) return true;
+                    List.of(result.copy()), remainder, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY))) return true;
+        }
+        return false;
+    }
+
+    private boolean selectCookingPot(BlockPos device, List<Source> sources) {
+        if (!TravelerFarmersDelight.isLoaded()) return false;
+        IItemHandler input = potInput(device);
+        IItemHandler output = potOutput(device);
+        if (input == null || output == null) return false;
+        ItemStack stored = output.getStackInSlot(8);
+        if (!stored.isEmpty()) {
+            if (meal(stored)) {
+                int amount = collectionCount(stored);
+                if (amount > 0) {
+                    return claim(new Plan(Kind.POT_UNLOAD, device,
+                            ResourceLocation.fromNamespaceAndPath("traveler", "cooking_pot_output"),
+                            List.of(), 0, 0, List.of(), List.of(stored.copyWithCount(amount)), List.of(),
+                            ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY));
+                }
+                idle = room(List.of(stored.copyWithCount(1))) ? Status.CARRY_FULL : Status.STORAGE_FULL;
+            }
+            return false;
+        }
+        for (int slot = 0; slot <= 7; slot++) {
+            if (!output.getStackInSlot(slot).isEmpty()) {
+                idle = TravelerFarmersDelight.isPotHeated((ServerLevel) traveler.level(), device)
+                        ? Status.CHEF_FURNACE_BUSY : Status.CHEF_NO_FUEL;
+                return false;
+            }
+        }
+        if (settings.cookedMeals().isEmpty()) return false;
+        if (!TravelerFarmersDelight.isPotHeated((ServerLevel) traveler.level(), device)) {
+            idle = Status.CHEF_NO_FUEL;
+            return false;
+        }
+        var all = TravelerFarmersDelight.cookingRecipes(recipes);
+        if (all.isEmpty()) return false;
+        int[] budget = {4096};
+        int limit = Math.min(32, all.size());
+        for (int i = 0; i < limit && budget[0] > 0; i++) {
+            RecipeHolder<?> holder = all.get(Math.floorMod(cookingCursor++, all.size()));
+            Recipe<?> recipe = holder.value();
+            ItemStack result = recipe.getResultItem(traveler.registryAccess());
+            if (result.isEmpty() || !selectedMeal(result)) continue;
+            List<Ingredient> ingredients = recipe.getIngredients();
+            if (ingredients.isEmpty() || ingredients.size() > 6) continue;
+            boolean empty = false;
+            for (Ingredient ingredient : ingredients) {
+                if (ingredient.isEmpty()) {
+                    empty = true;
+                    break;
+                }
+            }
+            if (empty) continue;
+            List<ItemStack> grid = new ArrayList<>();
+            for (int slot = 0; slot < ingredients.size(); slot++) grid.add(ItemStack.EMPTY);
+            int[] counts = sources.stream().mapToInt(source -> source.stack().getCount()).toArray();
+            if (!assign(ingredients, 0, sources, counts, grid, budget)) continue;
+            ItemStack container = TravelerFarmersDelight.outputContainer(recipe, result);
+            container = container.isEmpty() ? ItemStack.EMPTY : container.copyWithCount(1);
+            if (!container.isEmpty()) {
+                int found = -1;
+                for (int index = 0; index < sources.size(); index++) {
+                    if (counts[index] > 0 && ItemStack.isSameItemSameComponents(sources.get(index).stack(), container)) {
+                        found = index;
+                        break;
+                    }
+                }
+                if (found < 0) continue;
+                counts[found]--;
+            }
+            List<ItemStack> consumed = new ArrayList<>();
+            for (ItemStack stack : grid) {
+                if (!stack.isEmpty()) consumed.add(stack.copy());
+            }
+            if (!container.isEmpty()) consumed.add(container.copy());
+            if (!room(List.of(result.copy()))) {
+                idle = Status.STORAGE_FULL;
+                continue;
+            }
+            if (claim(new Plan(Kind.POT_LOAD, device, holder.id(), List.copyOf(grid), grid.size(), 1,
+                    List.copyOf(consumed), List.of(), List.of(), ItemStack.EMPTY, ItemStack.EMPTY, container, ItemStack.EMPTY))) return true;
+        }
+        return false;
+    }
+
+    private boolean selectCookingBoard(BlockPos device, List<Source> sources) {
+        if (!TravelerFarmersDelight.isLoaded()) return false;
+        IItemHandler board = boardHandler(device);
+        BlockEntity blockEntity = traveler.level().getBlockEntity(device);
+        if (board == null || blockEntity == null || !board.getStackInSlot(0).isEmpty()
+                || TravelerFarmersDelight.cuttingBoardCarving(blockEntity)) return false;
+        var all = TravelerFarmersDelight.cuttingRecipes(recipes);
+        if (all.isEmpty()) return false;
+        int[] budget = {4096};
+        int limit = Math.min(32, all.size());
+        for (int i = 0; i < limit && budget[0] > 0; i++) {
+            RecipeHolder<?> holder = all.get(Math.floorMod(cookingCursor++, all.size()));
+            Recipe<?> recipe = holder.value();
+            if (!TravelerFarmersDelight.isCuttingRecipe(recipe)) continue;
+            ItemStack result = recipe.getResultItem(traveler.registryAccess());
+            if (result.isEmpty() || !selectedMeal(result)) continue;
+            List<Ingredient> ingredients = recipe.getIngredients();
+            if (ingredients.size() != 1 || ingredients.getFirst().isEmpty()) continue;
+            ItemStack tool = findBoardToolForRecipe(recipe);
+            if (tool == null || tool.isEmpty()) continue;
+            List<ItemStack> grid = new ArrayList<>();
+            grid.add(ItemStack.EMPTY);
+            int[] counts = sources.stream().mapToInt(source -> source.stack().getCount()).toArray();
+            if (!assign(ingredients, 0, sources, counts, grid, budget)) continue;
+            ItemStack chosen = grid.getFirst();
+            int available = 0;
+            for (Source source : sources) {
+                if (ItemStack.isSameItemSameComponents(source.stack(), chosen)) {
+                    available += source.stack().getCount();
+                }
+            }
+            int maxBatch = Math.min(available, chosen.getMaxStackSize());
+            if (tool.isDamageableItem()) {
+                maxBatch = Math.min(maxBatch, Math.max(1, tool.getMaxDamage() - tool.getDamageValue()));
+            }
+            if (maxBatch < 1) continue;
+            int batch = maxBatch;
+            while (batch > 1 && (!room(List.of(result.copyWithCount(result.getCount() * batch)))
+                    || !inventory.canFit(List.of(chosen.copyWithCount(batch))))) {
+                batch--;
+            }
+            if (!room(List.of(result.copyWithCount(result.getCount() * batch)))) {
+                idle = Status.STORAGE_FULL;
+                continue;
+            }
+            if (!inventory.canFit(List.of(chosen.copyWithCount(batch)))) {
+                idle = Status.CARRY_FULL;
+                continue;
+            }
+            List<ItemStack> consumed = List.of(chosen.copyWithCount(batch));
+            if (claim(new Plan(Kind.BOARD, device, holder.id(), List.of(chosen), 1, 1, consumed,
+                    List.of(result.copy()), List.of(), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, tool.copy()))) return true;
         }
         return false;
     }
@@ -584,7 +867,7 @@ public final class TravelerCooking {
             int amount = collectionCount(output);
             if (amount > 0) {
                 return claim(new Plan(Kind.UNLOAD, device, ResourceLocation.fromNamespaceAndPath("traveler", "furnace_output"),
-                        List.of(), 0, 0, List.of(), List.of(output.copyWithCount(amount)), List.of(), ItemStack.EMPTY, ItemStack.EMPTY));
+                        List.of(), 0, 0, List.of(), List.of(output.copyWithCount(amount)), List.of(), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY));
             }
             idle = room(List.of(output.copyWithCount(1))) ? Status.CARRY_FULL : Status.STORAGE_FULL;
         }
@@ -595,7 +878,7 @@ public final class TravelerCooking {
                 return false;
             }
             return claim(new Plan(Kind.REMAINDER, device, ResourceLocation.fromNamespaceAndPath("traveler", "furnace_remainder"),
-                    List.of(), 0, 0, List.of(), List.of(), List.of(fuelSlot.copy()), ItemStack.EMPTY, ItemStack.EMPTY));
+                    List.of(), 0, 0, List.of(), List.of(), List.of(fuelSlot.copy()), ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY));
         }
         if (!output.isEmpty() || settings.cookedMeals().isEmpty()) return false;
         ItemStack existing = furnace.getItem(0);
@@ -637,7 +920,7 @@ public final class TravelerCooking {
                 return false;
             }
             return claim(new Plan(Kind.REFUEL, device, holder.id(), List.of(existing.copyWithCount(1)), 1, 1,
-                    borrow.isEmpty() ? List.of() : List.of(borrow), List.of(result.copy()), List.of(), fuel, personal));
+                    borrow.isEmpty() ? List.of() : List.of(borrow), List.of(result.copy()), List.of(), fuel, personal, ItemStack.EMPTY, ItemStack.EMPTY));
         }
         for (int i = 0, count = Math.min(32, sources.size()); i < count; i++) {
             Source raw = sources.get(Math.floorMod(cookingCursor++, sources.size()));
@@ -679,7 +962,7 @@ public final class TravelerCooking {
                     continue;
                 }
                 if (claim(new Plan(Kind.LOAD, device, holder.id(), List.of(material), 1, 1, consumed,
-                        List.of(result.copy()), List.of(), fuel, personal))) return true;
+                        List.of(result.copy()), List.of(), fuel, personal, ItemStack.EMPTY, ItemStack.EMPTY))) return true;
                 break;
             }
         }
@@ -687,9 +970,36 @@ public final class TravelerCooking {
     }
 
     private boolean recipeCurrent(Plan current) {
-        if (current.kind() == Kind.UNLOAD || current.kind() == Kind.REMAINDER) return true;
+        if (current.kind() == Kind.UNLOAD || current.kind() == Kind.REMAINDER
+                || current.kind() == Kind.POT_UNLOAD) return true;
         var found = recipes.byKey(current.recipe());
         if (found.isEmpty()) return false;
+        if (current.kind() == Kind.BOARD) {
+            Recipe<?> recipe = found.get().value();
+            if (!TravelerFarmersDelight.isCuttingRecipe(recipe)) return false;
+            List<Ingredient> ingredients = recipe.getIngredients();
+            if (ingredients.size() != 1 || current.grid().size() != 1) return false;
+            ItemStack input = current.grid().getFirst();
+            if (input.isEmpty() || !ingredients.getFirst().test(input)) return false;
+            if (current.consumed().size() != 1 || current.consumed().getFirst().getCount() < 1
+                    || !ItemStack.isSameItemSameComponents(current.consumed().getFirst(), input)) return false;
+            if (!selectedMeal(recipe.getResultItem(traveler.registryAccess()))) return false;
+            return TravelerFarmersDelight.cuttingToolMatches(recipe, current.tool());
+        }
+        if (current.kind() == Kind.POT_LOAD) {
+            Recipe<?> recipe = found.get().value();
+            if (!TravelerFarmersDelight.isCookingPotRecipe(recipe)) return false;
+            List<Ingredient> ingredients = recipe.getIngredients();
+            if (ingredients.size() != current.grid().size()) return false;
+            for (int i = 0; i < ingredients.size(); i++) {
+                if (current.grid().get(i).isEmpty() || !ingredients.get(i).test(current.grid().get(i))) return false;
+            }
+            ItemStack result = recipe.getResultItem(traveler.registryAccess());
+            if (!selectedMeal(result)) return false;
+            ItemStack container = TravelerFarmersDelight.outputContainer(recipe, result);
+            container = container.isEmpty() ? ItemStack.EMPTY : container.copyWithCount(1);
+            return ItemStack.matches(container, current.container());
+        }
         if (current.kind() == Kind.CRAFT) {
             if (!(found.get().value() instanceof CraftingRecipe recipe)
                     || recipe.getClass() != ShapedRecipe.class && recipe.getClass() != ShapelessRecipe.class) return false;
@@ -718,6 +1028,8 @@ public final class TravelerCooking {
         if (view == null || !view.error().isEmpty() || !settings.equals(view.settings())
                 || !deviceMatches(current) || !EventHooks.canEntityGrief(traveler.level(), traveler)
                 || !recipeCurrent(current)) return Status.CHEF_RECHECK;
+        if (current.kind() == Kind.POT_LOAD || current.kind() == Kind.POT_UNLOAD) return performCookingPot(current);
+        if (current.kind() == Kind.BOARD) return performCookingBoard(current);
         if (current.kind() != Kind.UNLOAD) {
             List<ItemStack> products = current.products();
             if (current.kind() == Kind.LOAD) {
@@ -785,5 +1097,169 @@ public final class TravelerCooking {
             furnace.setChanged();
             return true;
         }) ? Status.WAITING : Status.CARRY_FULL;
+    }
+
+    private Status performCookingPot(Plan current) {
+        IItemHandler input = potInput(current.device());
+        IItemHandler output = potOutput(current.device());
+        if (input == null || output == null) return Status.CHEF_RECHECK;
+        if (current.kind() == Kind.POT_UNLOAD) {
+            ItemStack result = output.getStackInSlot(8);
+            ItemStack expected = current.products().getFirst();
+            if (!meal(result) || !ItemStack.isSameItemSameComponents(result, expected)) return Status.CHEF_RECHECK;
+            int amount = Math.min(result.getCount(), expected.getCount());
+            List<ItemStack> portion = List.of(result.copyWithCount(amount));
+            if (!room(portion)) return Status.STORAGE_FULL;
+            if (output.extractItem(8, amount, true).getCount() != amount) return Status.CHEF_RECHECK;
+            List<ItemEntity> nearby = new ArrayList<>();
+            List<ItemStack> dropStacks = new ArrayList<>();
+            Map<ItemEntity, Integer> takeFrom = new HashMap<>();
+            List<ItemStack> expectedDrops = potRemainders.getOrDefault(current.device(), List.of());
+            if (!expectedDrops.isEmpty()) {
+                nearby.addAll(traveler.level().getEntitiesOfClass(ItemEntity.class,
+                        new AABB(current.device()).inflate(2.5)));
+                for (ItemStack expectedDrop : expectedDrops) {
+                    int remaining = expectedDrop.getCount();
+                    for (ItemEntity entity : nearby) {
+                        if (remaining <= 0) break;
+                        ItemStack stack = entity.getItem();
+                        if (stack.isEmpty() || !ItemStack.isSameItemSameComponents(stack, expectedDrop)) continue;
+                        int already = takeFrom.getOrDefault(entity, 0);
+                        int take = Math.min(remaining, stack.getCount() - already);
+                        if (take <= 0) continue;
+                        takeFrom.merge(entity, take, Integer::sum);
+                        dropStacks.add(expectedDrop.copyWithCount(take));
+                        remaining -= take;
+                    }
+                }
+            }
+            if (!inventory.finishKitchen(List.of(), portion, dropStacks, () -> {
+                ItemStack extracted = output.extractItem(8, amount, false);
+                if (extracted.getCount() != amount) return false;
+                traveler.level().blockEntityChanged(current.device());
+                return true;
+            })) return Status.CARRY_FULL;
+            for (var entry : takeFrom.entrySet()) {
+                ItemStack stack = entry.getKey().getItem();
+                stack.shrink(entry.getValue());
+                if (stack.isEmpty()) entry.getKey().discard();
+            }
+            potRemainders.remove(current.device());
+            return Status.WAITING;
+        }
+        if (!TravelerFarmersDelight.isPotHeated((ServerLevel) traveler.level(), current.device())) return Status.CHEF_NO_FUEL;
+        for (int slot = 0; slot <= 8; slot++) {
+            if (!output.getStackInSlot(slot).isEmpty()) return Status.CHEF_FURNACE_BUSY;
+        }
+        List<ItemStack> ingredients = new ArrayList<>();
+        for (ItemStack stack : current.grid()) {
+            if (!stack.isEmpty()) ingredients.add(stack.copyWithCount(1));
+        }
+        if (ingredients.size() > 6) return Status.CHEF_RECHECK;
+        int[] slots = new int[ingredients.size()];
+        boolean[] used = new boolean[6];
+        for (int i = 0; i < ingredients.size(); i++) {
+            int target = -1;
+            for (int slot = 0; slot < 6; slot++) {
+                if (used[slot]) continue;
+                if (input.insertItem(slot, ingredients.get(i), true).isEmpty()) {
+                    target = slot;
+                    break;
+                }
+            }
+            if (target < 0) return Status.CHEF_RECHECK;
+            used[target] = true;
+            slots[i] = target;
+        }
+        ItemStack container = current.container().isEmpty() ? ItemStack.EMPTY : current.container().copyWithCount(1);
+        if (!container.isEmpty() && !output.insertItem(7, container, true).isEmpty()) return Status.CHEF_RECHECK;
+        List<ItemStack> expectedRemainders = new ArrayList<>();
+        for (ItemStack ingredient : ingredients) {
+            ItemStack remainder = TravelerFarmersDelight.potIngredientRemainder(ingredient);
+            if (!remainder.isEmpty()) expectedRemainders.add(remainder);
+        }
+        boolean loaded = inventory.finishKitchen(current.consumed(), List.of(), List.of(), () -> {
+            List<Integer> inserted = new ArrayList<>();
+            for (int i = 0; i < ingredients.size(); i++) {
+                ItemStack remainder = input.insertItem(slots[i], ingredients.get(i).copy(), false);
+                if (!remainder.isEmpty()) {
+                    for (int slot : inserted) input.extractItem(slot, 64, false);
+                    return false;
+                }
+                inserted.add(slots[i]);
+            }
+            if (!container.isEmpty() && !output.insertItem(7, container.copy(), false).isEmpty()) {
+                for (int slot : inserted) input.extractItem(slot, 64, false);
+                return false;
+            }
+            traveler.level().blockEntityChanged(current.device());
+            return true;
+        });
+        if (!loaded) return Status.CARRY_FULL;
+        if (expectedRemainders.isEmpty()) potRemainders.remove(current.device());
+        else potRemainders.put(current.device(), expectedRemainders);
+        return Status.WAITING;
+    }
+
+    private Status performCookingBoard(Plan current) {
+        BlockPos pos = current.device();
+        if (!TravelerFarmersDelight.isCuttingBoard(traveler.level().getBlockState(pos))) return Status.CHEF_RECHECK;
+        var holder = recipes.byKey(current.recipe());
+        if (holder.isEmpty() || !TravelerFarmersDelight.isCuttingRecipe(holder.get().value())) return Status.CHEF_RECHECK;
+        Recipe<?> recipe = holder.get().value();
+        IItemHandler board = boardHandler(pos);
+        BlockEntity blockEntity = traveler.level().getBlockEntity(pos);
+        if (board == null || blockEntity == null || !board.getStackInSlot(0).isEmpty()
+                || TravelerFarmersDelight.cuttingBoardCarving(blockEntity)) return Status.CHEF_FURNACE_BUSY;
+        ToolRef toolRef = findBoardTool(current.tool());
+        if (toolRef == null) return Status.CHEF_RECHECK;
+        ItemStack tool = toolAt(toolRef).copy();
+        if (tool.isEmpty()) return Status.CHEF_RECHECK;
+        ItemStack input = current.grid().getFirst().copyWithCount(1);
+        ItemStack expected = current.products().isEmpty() ? ItemStack.EMPTY : current.products().getFirst().copy();
+        int batch = current.consumed().isEmpty() ? 1 : current.consumed().getFirst().getCount();
+        AABB box = new AABB(pos).inflate(3.0);
+        Set<java.util.UUID> seen = new HashSet<>();
+        for (ItemEntity entity : traveler.level().getEntitiesOfClass(ItemEntity.class, box)) seen.add(entity.getUUID());
+        ItemStack toolCopy = tool.copy();
+        int cuts = 0;
+        boolean capacityBlocked = false;
+        for (int i = 0; i < batch; i++) {
+            if (toolCopy.isEmpty() || !TravelerFarmersDelight.cuttingToolMatches(recipe, toolCopy)) break;
+            if (!expected.isEmpty() && !inventory.canFinishKitchen(List.of(input), List.of(expected.copy()))) {
+                capacityBlocked = true;
+                break;
+            }
+            if (!board.getStackInSlot(0).isEmpty() || TravelerFarmersDelight.cuttingBoardCarving(blockEntity)) break;
+            if (!board.insertItem(0, input.copy(), true).isEmpty()) {
+                capacityBlocked = true;
+                break;
+            }
+            if (!board.insertItem(0, input.copy(), false).isEmpty()) return Status.CHEF_RECHECK;
+            if (!TravelerFarmersDelight.cuttingBoardProcess(blockEntity, toolCopy)) {
+                if (!board.getStackInSlot(0).isEmpty()) board.extractItem(0, 1, false);
+                break;
+            }
+            List<ItemEntity> spawned = new ArrayList<>();
+            List<ItemStack> drops = new ArrayList<>();
+            for (ItemEntity entity : traveler.level().getEntitiesOfClass(ItemEntity.class, box)) {
+                if (seen.add(entity.getUUID())) {
+                    spawned.add(entity);
+                    drops.add(entity.getItem().copy());
+                }
+            }
+            if (!inventory.finishKitchen(List.of(input.copy()), drops, List.of(), () -> true)) {
+                // Capacity changed mid-batch: keep drops in the world for pickup and consume the input
+                // so items are neither duplicated nor deleted.
+                inventory.finishKitchen(List.of(input.copy()), List.of(), List.of(), () -> true);
+                capacityBlocked = true;
+                break;
+            }
+            for (ItemEntity entity : spawned) entity.discard();
+            cuts++;
+        }
+        setTool(toolRef, toolCopy.isEmpty() ? ItemStack.EMPTY : toolCopy);
+        if (cuts > 0) return capacityBlocked ? Status.CARRY_FULL : Status.WAITING;
+        return capacityBlocked ? Status.CARRY_FULL : Status.CHEF_RECHECK;
     }
 }

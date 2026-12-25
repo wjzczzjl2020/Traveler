@@ -167,7 +167,15 @@ public final class TravelerSleep extends Goal {
     }
 
     private boolean restTime() {
-        return Math.floorMod(traveler.level().getDayTime(), 24000L) >= 12000L;
+        if (traveler.getMovement().getMode() != TravelerMovement.Mode.WORK) {
+            return TravelerSchedule.evening(traveler);
+        }
+        if (!TravelerSchedule.evening(traveler) || getBinding() == null
+                || traveler.getWork().isEveningDeliveryPending()) {
+            return false;
+        }
+        // 同时绑定椅子与床时 18:00-21:00 先坐椅子，21:00 后再回床；只有床则在 18:00 直接去睡。
+        return TravelerSchedule.bedtime(traveler) || traveler.getLeisure().getBinding() == null;
     }
 
     private boolean canRest() {

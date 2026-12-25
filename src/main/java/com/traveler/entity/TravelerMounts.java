@@ -90,7 +90,13 @@ public final class TravelerMounts extends SavedData {
     }
 
     public static boolean isSupported(Entity entity) {
-        return entity instanceof AbstractHorse && (entity.getType() == EntityType.HORSE || entity.getType() == EntityType.CAMEL);
+        return entity instanceof AbstractHorse && (entity.getType() == EntityType.HORSE || entity.getType() == EntityType.CAMEL
+                || entity.getType() == EntityType.DONKEY || entity.getType() == EntityType.MULE);
+    }
+
+    /** 仅远程/魔法职业（游侠、死灵法师）可以骑乘坐骑作战，其余职业进入战斗时下马。 */
+    public static boolean canFightMounted(TravelerEntity traveler) {
+        return traveler.getCombat().usesRangedCombat();
     }
 
     @Nullable
@@ -270,6 +276,9 @@ public final class TravelerMounts extends SavedData {
         ServerPlayer owner = traveler.ownerId().map(level.getServer().getPlayerList()::getPlayer).orElse(null);
         if (owner == null || owner.level() != level || !owner.isAlive() || owner.isSpectator()
                 || owner.isRemoved() || owner.isSleeping()) {
+            return false;
+        }
+        if (traveler.getTarget() != null && !canFightMounted(traveler)) {
             return false;
         }
         return switch (traveler.getMovement().getMode()) {
@@ -630,8 +639,12 @@ public final class TravelerMounts extends SavedData {
     }
 
     private static Component name(Mount mount) {
-        return mount.snapshot.contains("CustomName", Tag.TAG_STRING) ? Component.literal(mount.name)
-                : Component.translatable("entity.minecraft." + ("minecraft:camel".equals(mount.snapshot.getString("id")) ? "camel" : "horse"));
+        if (mount.snapshot.contains("CustomName", Tag.TAG_STRING)) {
+            return Component.literal(mount.name);
+        }
+        String id = mount.snapshot.getString("id");
+        String path = id.contains(":") ? id.substring(id.indexOf(':') + 1) : id;
+        return Component.translatable("entity.minecraft." + path);
     }
 
     private static void synchronize(TravelerEntity traveler, Mount mount) {
@@ -850,7 +863,8 @@ public final class TravelerMounts extends SavedData {
             CompoundTag snapshot = row.getCompound("Snapshot");
             if (pos == null || !row.hasUUID("Character") || !row.hasUUID("Companion") || !row.hasUUID("Owner")
                     || !row.hasUUID("UUID") || !row.hasUUID("Deployment") || snapshot.isEmpty()
-                    || !List.of("minecraft:horse", "minecraft:camel").contains(snapshot.getString("id"))) {
+                    || !List.of("minecraft:horse", "minecraft:camel", "minecraft:donkey", "minecraft:mule")
+                            .contains(snapshot.getString("id"))) {
                 continue;
             }
             Mount mount = new Mount(row.getUUID("Character"), row.getUUID("Companion"), row.getUUID("Owner"),

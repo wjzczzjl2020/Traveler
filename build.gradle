@@ -30,6 +30,10 @@ sourceSets.main.resources {
 // 找不到时才回退到官方 Maven。本地 jar 与 9.6.1+1.21.1 一致，使用 Mojang 官方命名。
 def localCuriosJar = file("$rootDir/../../兼容模组源代码/curios-neoforge-9.6.1-1.21.1.jar")
 def useLocalCurios = localCuriosJar.isFile()
+// 农夫乐事为可选依赖。工作区放入本地 JAR 时仅用于编译期参考与本地运行测试，
+// 不会被打进 Traveler 的发布 JAR；源码不引用其类型，缺失时仍可正常构建。
+def localFarmersDelightJar = file("$rootDir/../../兼容模组源代码/FarmersDelight-1.21.1-1.3.4.jar")
+def useLocalFarmersDelight = localFarmersDelightJar.isFile()
 
 repositories {
     if (useLocalCurios) {
@@ -153,6 +157,10 @@ dependencies {
     } else {
         compileOnly "top.theillusivec4.curios:curios-neoforge:${curios_version}"
         localRuntime "top.theillusivec4.curios:curios-neoforge:${curios_version}"
+    }
+    if (useLocalFarmersDelight) {
+        compileOnly files(localFarmersDelightJar)
+        localRuntime files(localFarmersDelightJar)
     }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

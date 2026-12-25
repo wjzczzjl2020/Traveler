@@ -122,6 +122,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private final ParchmentButton[] mealChoices = new ParchmentButton[6];
     private final ParchmentButton[] selectedMeals = new ParchmentButton[TravelerWorksiteSettings.MAX_COOKED_MEALS];
     private List<ResourceLocation> cookingChoices = List.of();
+    private List<ResourceLocation> mealResults = List.of();
+    private net.minecraft.client.gui.components.EditBox mealSearch;
+    private String mealQuery = "";
     private boolean showingMeals;
     private int mealPage;
     private final ParchmentButton[] kitchenInputRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_INPUTS];
@@ -336,6 +339,20 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             for (int i = 0; i < kitchenEquipmentRemove.length; i++) {
                 kitchenEquipmentRemove[i] = kitchenButton(336, 132 + i * 13, 18, "remove", TravelerWorksiteNetwork.REMOVE_PROCESSOR, i);
             }
+            mealSearch = new net.minecraft.client.gui.components.EditBox(font, 162, 106, 188, 10, text("chef.meals.search"));
+            mealSearch.setBordered(false);
+            mealSearch.setTextColor(INK);
+            mealSearch.setMaxLength(40);
+            mealSearch.setHint(text("chef.meals.search"));
+            mealSearch.setValue(mealQuery);
+            mealSearch.setResponder(value -> {
+                if (!mealQuery.equals(value)) {
+                    mealQuery = value;
+                    mealPage = 0;
+                    refreshCookingChoices();
+                    updateKitchenButtons();
+                }
+            });
         }
         refreshRanchSettings();
         refreshKitchenSettings();
@@ -673,11 +690,26 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         var traveler = menu.getTraveler();
         if (!showingMeals || traveler == null) return;
         cookingChoices = TravelerWorksiteSettings.cookingChoices(traveler);
-        mealPage = Math.min(mealPage, mealPages() - 1);
+        String query = mealQuery.trim().toLowerCase(Locale.ROOT);
+        if (query.isEmpty()) {
+            mealResults = cookingChoices;
+        } else {
+            List<ResourceLocation> filtered = new ArrayList<>();
+            for (ResourceLocation id : cookingChoices) {
+                Component name = BuiltInRegistries.ITEM.containsKey(id)
+                        ? BuiltInRegistries.ITEM.get(id).getDescription() : Component.literal(id.toString());
+                if (name.getString().toLowerCase(Locale.ROOT).contains(query)
+                        || id.toString().toLowerCase(Locale.ROOT).contains(query)) {
+                    filtered.add(id);
+                }
+            }
+            mealResults = filtered;
+        }
+        mealPage = Mth.clamp(mealPage, 0, mealPages() - 1);
     }
 
     private int mealPages() {
-        return Math.max(1, Math.ceilDiv(cookingChoices.size(), mealChoices.length));
+        return Math.max(1, Math.ceilDiv(mealResults.size(), mealChoices.length));
     }
 
     private void changeMealPage(int step) {
@@ -688,7 +720,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private void clickMeal(int row, boolean fromSelection) {
         if (!showingMeals || !canEditKitchen() || !kitchenPointsReady()) return;
         var selected = kitchenState.settings().cookedMeals();
-        var entries = fromSelection ? selected : cookingChoices;
+        var entries = fromSelection ? selected : mealResults;
         int index = fromSelection ? row : mealPage * mealChoices.length + row;
         if (index >= entries.size()) return;
         var id = entries.get(index);
@@ -706,14 +738,15 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         kitchenMealsButton.active = show && kitchenState != null;
         kitchenMealsButton.setMessage(showingMeals ? text("chef.meals.back") : cookingListTitle(settings));
         boolean visible = show && showingMeals;
+        if (!visible && mealSearch != null) mealSearch.setFocused(false);
         kitchenPreviousButton.visible = kitchenNextButton.visible = visible;
         kitchenPreviousButton.active = visible && mealPage > 0;
         kitchenNextButton.active = visible && mealPage + 1 < mealPages();
         for (int i = 0; i < mealChoices.length; i++) {
             int index = mealPage * mealChoices.length + i;
             var button = mealChoices[i];
-            button.visible = visible && index < cookingChoices.size();
-            if (button.visible) updateMealRow(button, cookingChoices.get(index), settings.cookedMeals(), false, editable);
+            button.visible = visible && index < mealResults.size();
+            if (button.visible) updateMealRow(button, mealResults.get(index), settings.cookedMeals(), false, editable);
         }
         for (int i = 0; i < selectedMeals.length; i++) {
             var button = selectedMeals[i];
@@ -1431,22 +1464,29 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         var site = boundKitchen();
         drawFitted(graphics, showingMeals ? cookingListTitle(settings) : text("chef.title"), 158, 88, 196, INK);
         graphics.hLine(158, 354, 100, RULE);
-        drawFitted(graphics, text(kitchenState == null ? "chef.loading"
-                : kitchenDraft() ? "chef.draft" : site == null ? "chef.unbound" : "chef.bound"), 158, 107, 196, MUTED);
-        if (showingMeals) renderCookingChoices(graphics, settings);
-        else renderKitchenPoints(graphics, settings);
+        if (!showingMeals) {
+            drawFitted(graphics, text(kitchenState == null ? "chef.loading"
+                    : kitchenDraft() ? "chef.draft" : site == null ? "chef.unbound" : "chef.bound"), 158, 107, 196, MUTED);
+            renderKitchenPoints(graphics, settings);
+        } else {
+            renderCookingChoices(graphics, settings);
+        }
         drawFitted(graphics, text("worksite.status." + menu.getWorkStatus().name().toLowerCase(Locale.ROOT)),
                 376, 230, 144, INK);
         if (site != null) drawFitted(graphics, Component.literal(site.dimension().getPath()), 376, 244, 144, MUTED);
     }
 
     private void renderCookingChoices(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        drawRounded(graphics, 158, 103, 196, 15, mealSearch != null && mealSearch.isFocused() ? 0xFFF2DFAC : 0xFFE6D4B0);
+        if (mealSearch != null) mealSearch.render(graphics, -1, -1, 0);
         int start = mealPage * mealChoices.length;
-        for (int i = 0; i < mealChoices.length && start + i < cookingChoices.size(); i++) {
-            var item = BuiltInRegistries.ITEM.get(cookingChoices.get(start + i));
+        for (int i = 0; i < mealChoices.length && start + i < mealResults.size(); i++) {
+            var item = BuiltInRegistries.ITEM.get(mealResults.get(start + i));
             graphics.renderItem(item.getDefaultInstance(), 159, 121 + i * 20);
         }
-        if (cookingChoices.isEmpty()) drawCentered(graphics, text("chef.meals.none"), 256, 172, 192, MUTED);
+        if (mealResults.isEmpty()) {
+            drawCentered(graphics, text(cookingChoices.isEmpty() ? "chef.meals.none" : "chef.meals.no_match"), 256, 172, 192, MUTED);
+        }
         drawCentered(graphics, Component.literal((mealPage + 1) + " / " + mealPages()), 256, 248, 146, INK);
         drawFitted(graphics, text("chef.meals.selected"), 376, 88, 144, INK);
         graphics.hLine(376, 520, 100, RULE);
@@ -2813,12 +2853,24 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             clickLegion(logicalX - leftPos, logicalY - topPos);
             return true;
         }
+        if (button == 0 && selectedTab == TAB_SKILLS && showingMeals && kitchenSkillsPage() && mealSearch != null
+                && inside(logicalX - leftPos, logicalY - topPos, 158, 103, 196, 15)) {
+            if (!mealSearch.isFocused()) {
+                setFocused(mealSearch);
+                mealSearch.setFocused(true);
+            }
+            mealSearch.mouseClicked(logicalX - leftPos, logicalY - topPos, button);
+            return true;
+        }
         int renderToggle = curioToggleAt(logicalX, logicalY);
         if (button == 0 && renderToggle >= 0 && menu.getCarried().isEmpty()) {
             TravelerNetwork.requestCurioRender(menu.containerId, TravelerMenu.SLOT_COUNT + renderToggle);
             return true;
         }
         if (selectedTab != TAB_ROLE || menu.isRosterOnly()) {
+            if (button == 0 && selectedTab == TAB_SKILLS && mealSearch != null && mealSearch.isFocused()) {
+                mealSearch.setFocused(false);
+            }
             for (net.minecraft.client.gui.components.events.GuiEventListener child : children()) {
                 if (child.mouseClicked(logicalX, logicalY, button)) {
                     setFocused(child);
@@ -2830,6 +2882,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             }
             double x = logicalX - leftPos;
             double y = logicalY - topPos;
+            if (mealSearch != null && mealSearch.isFocused()) {
+                mealSearch.setFocused(false);
+            }
             if (button == 0 && selectedTab == TAB_SKILLS) {
                 if (menu.getProfession() == Profession.NECROMANCER) {
                     if (inside(x, y, 262, 86, 92, 14)) {
@@ -2921,6 +2976,13 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             }
             return true;
         }
+        if (mealSearch != null && mealSearch.isFocused() && kitchenSkillsPage() && showingMeals) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                mealSearch.setFocused(false);
+                return true;
+            }
+            if (mealSearch.keyPressed(keyCode, scanCode, modifiers)) return true;
+        }
         if (legionOpen) {
             if (contractName != null && contractName.isFocused()) {
                 if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
@@ -2946,6 +3008,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
+        if (mealSearch != null && mealSearch.isFocused() && kitchenSkillsPage() && showingMeals) {
+            return mealSearch.charTyped(codePoint, modifiers);
+        }
         if (legionOpen && contractName != null && contractName.isFocused()) return contractName.charTyped(codePoint, modifiers);
         return pendingProfession != null || dismissTarget != null || super.charTyped(codePoint, modifiers);
     }

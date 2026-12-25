@@ -62,6 +62,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.pathfinder.PathType;
 
 public final class TravelerEntity extends PathfinderMob implements OwnableEntity {
     public static final int DATA_VERSION = 34;
@@ -97,6 +98,10 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     private static final EntityDataAccessor<Integer> MOUNT_STATE = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> MOUNT_REVIVAL_SECONDS = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.INT);
     private static final double BASE_MOVEMENT_SPEED = Math.sqrt(0.1);
+    private static final ResourceLocation FARMER_WATER_SPEED_ID = ResourceLocation.fromNamespaceAndPath("traveler", "farmer_water_speed");
+    private static final AttributeModifier FARMER_WATER_SPEED = new AttributeModifier(
+            FARMER_WATER_SPEED_ID, 0.08, Operation.ADD_VALUE);
+    private static final float FARMER_WATER_PATH_MALUS = 1.5F;
     private static final String DATA_KEY = "TravelerData";
     private static final EntityDataAccessor<String> NAME = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> GENDER = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.STRING);
@@ -240,6 +245,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
                 .add(Attributes.ATTACK_DAMAGE, 1.0)
                 .add(Attributes.ATTACK_SPEED, 4.0)
                 .add(Attributes.ENTITY_INTERACTION_RANGE, 3.0)
+                .add(Attributes.WATER_MOVEMENT_EFFICIENCY, 0.0)
                 .add(Attributes.FOLLOW_RANGE, 16.0);
     }
 
@@ -627,6 +633,9 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         }
         // PathfinderMob does not advance the vanilla swing clock.
         updateSwingTime();
+        if (!level().isClientSide) {
+            updateFarmerWaterMovement();
+        }
         super.aiStep();
         if (!level().isClientSide && isAlive()) {
             tickBerserkerAttack();
@@ -1494,6 +1503,27 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         entityData.set(MOUNT_REVIVAL_SECONDS, revivalSeconds);
     }
 
+    /**
+     * 农民在水中的移动加成：仅在农民职业且处于水中时提高游泳效率（约接近陆地步行速度），
+     * 并降低寻路对水面的代价，便于进入一格深的水田；其他职业与离开水面后立即恢复。
+     */
+    private void updateFarmerWaterMovement() {
+        boolean farmer = getProgression().getProfession() == TravelerProgression.Profession.FARMER;
+        AttributeInstance efficiency = getAttribute(Attributes.WATER_MOVEMENT_EFFICIENCY);
+        if (efficiency != null) {
+            boolean active = farmer && isInWater();
+            if (active && !efficiency.hasModifier(FARMER_WATER_SPEED_ID)) {
+                efficiency.addTransientModifier(FARMER_WATER_SPEED);
+            } else if (!active && efficiency.hasModifier(FARMER_WATER_SPEED_ID)) {
+                efficiency.removeModifier(FARMER_WATER_SPEED_ID);
+            }
+        }
+        float malus = farmer ? FARMER_WATER_PATH_MALUS : PathType.WATER.getMalus();
+        if (getPathfindingMalus(PathType.WATER) != malus) {
+            setPathfindingMalus(PathType.WATER, malus);
+        }
+    }
+
     public double getNavigationSpeed(double speed) {
         if (TravelerMounts.isRiding(this)) {
             LivingEntity mount = (LivingEntity) getVehicle();
@@ -1581,6 +1611,17 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
                 && !TravelerCombat.isSameHandEquipment(oldItem, newItem)) {
             combat.handEquipmentChanged();
         }
+    }
+
+    @Override
+    protected void hurtArmor(DamageSource damageSource, float damageAmount) {
+        doHurtEquipment(damageSource, damageAmount, EquipmentSlot.FEET, EquipmentSlot.LEGS,
+                EquipmentSlot.CHEST, EquipmentSlot.HEAD);
+    }
+
+    @Override
+    protected void hurtHelmet(DamageSource damageSource, float damageAmount) {
+        doHurtEquipment(damageSource, damageAmount, EquipmentSlot.HEAD);
     }
 
     @Override

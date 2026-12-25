@@ -542,7 +542,8 @@ public final class TravelerCombat extends Goal {
     @Override
     public boolean canUse() {
         LivingEntity target = traveler.getTarget();
-        return traveler.isAlive() && (!traveler.isPassenger() || TravelerMounts.isRiding(traveler))
+        return traveler.isAlive() && (!traveler.isPassenger() || TravelerMounts.isRiding(traveler)
+                && (usesRangedCombat() || target == null))
                 && !traveler.isLeashed()
                 && (traveler.isSkillCasting() || target != null && canEngage(target));
     }
@@ -605,6 +606,13 @@ public final class TravelerCombat extends Goal {
             return;
         }
         LivingEntity target = traveler.getTarget();
+        if (target != null && !usesRangedCombat() && TravelerMounts.isRiding(traveler)) {
+            TravelerMounts.store(traveler);
+            if (TravelerMounts.isRiding(traveler)) {
+                traveler.getNavigation().stop();
+                return;
+            }
+        }
         if (target == null || !canEngage(target)
                 || traveler.isPassenger() && !TravelerMounts.isRiding(traveler) || traveler.isLeashed()) {
             traveler.getNavigation().stop();
@@ -622,6 +630,8 @@ public final class TravelerCombat extends Goal {
             return;
         }
         traveler.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        boolean inReach = traveler.isWithinMeleeAttackRange(target) && traveler.getMovement().hasLoadedLineOfSight(target);
+        if (inReach && attackTicks == 0) clearShieldHold();
         if (attackTicks == 0 && traveler.getSkills().tryStartSkill(target)) {
             attackTicks = traveler.getMeleeAttackIntervalTicks();
             return;
@@ -629,7 +639,6 @@ public final class TravelerCombat extends Goal {
         if (repathTicks > 0) {
             repathTicks--;
         }
-        boolean inReach = traveler.isWithinMeleeAttackRange(target) && traveler.getMovement().hasLoadedLineOfSight(target);
         if (inReach) {
             traveler.getNavigation().stop();
             unreachableSince = -1;
@@ -674,6 +683,13 @@ public final class TravelerCombat extends Goal {
         }
     }
 
+    private boolean meleeAttackReadyNow() {
+        if (usesRangedCombat()) return false;
+        LivingEntity target = traveler.getTarget();
+        return target != null && attackTicks == 0 && traveler.isWithinMeleeAttackRange(target)
+                && traveler.getMovement().hasLoadedLineOfSight(target);
+    }
+
     public void updateShield() {
         if (!traveler.isAlive() || traveler.isNoAi() || traveler.isSleeping()
                 || traveler.isPassenger() && !TravelerMounts.isRiding(traveler)
@@ -681,6 +697,7 @@ public final class TravelerCombat extends Goal {
                 || traveler.getProgression().getProfession() == TravelerProgression.Profession.NECROMANCER
                 || traveler.getProgression().isRanger() && TravelerRangedCombat.isRangedWeapon(traveler.getMainHandItem())
                 || traveler.getSkills().getShieldCooldownTicks() > 0
+                || meleeAttackReadyNow()
                 || !traveler.getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK)) {
             clearShieldHold();
             return;

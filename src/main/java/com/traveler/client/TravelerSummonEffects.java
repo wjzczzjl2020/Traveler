@@ -47,9 +47,10 @@ public final class TravelerSummonEffects {
     }
 
     /**
-     * Shader packs replace or omit NeoForge's unlit entity shader, which made these sprites
-     * invisible under some packs. The vanilla translucent shader is universally supported, and the
-     * vertices already carry FULL_BRIGHT lightmap, so the sprites stay fullbright either way.
+     * Shader packs replace or shade the normal entity-translucent shader with world lighting,
+     * which tints these unlit palette sprites. The vanilla translucent-emissive shader is
+     * universally supported and ignores lighting colour, so the sprites keep their authored colours
+     * under shader packs; vertices still carry FULL_BRIGHT so they remain fullbright.
      * Binary-alpha textures use cutout so their edges do not blend into the background.
      */
     static RenderType spellLayer(ResourceLocation file) {
@@ -57,7 +58,7 @@ public final class TravelerSummonEffects {
         if (path.endsWith("/blood_drop.png") || path.endsWith("/plague_wings.png")) {
             return RenderType.entityCutoutNoCull(file);
         }
-        return RenderType.entityTranslucent(file);
+        return RenderType.entityTranslucentEmissive(file);
     }
 
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {

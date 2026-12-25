@@ -61,6 +61,8 @@ public final class TravelerWork extends Goal {
     @Nullable private BlockPos approachGoal;
     private Vec3 progress = Vec3.ZERO;
     private boolean returningCargo;
+    private boolean eveningDepositDone;
+    private int eveningDepositTicks;
     private boolean wasSleeping;
     private boolean returningToWork;
     private int ranchActionFailures;
@@ -82,6 +84,7 @@ public final class TravelerWork extends Goal {
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.put("Inventory", inventory.save());
+        tag.put("Cooking", cooking.save());
         tag.putInt("RetryTicks", retryTicks);
         tag.putBoolean("ReturningCargo", returningCargo);
         tag.putBoolean("ReturningToWork", returningToWork || traveler.isSleeping()
@@ -104,6 +107,7 @@ public final class TravelerWork extends Goal {
         cooking.interrupt();
         deferredTargets.clear();
         inventory.load(tag.getCompound("Inventory"));
+        cooking.load(tag.getCompound("Cooking"));
         retryTicks = Math.clamp(tag.getInt("RetryTicks"), 0, 200);
         returningCargo = tag.getBoolean("ReturningCargo");
         returningToWork = tag.getBoolean("ReturningToWork");
@@ -176,7 +180,25 @@ public final class TravelerWork extends Goal {
     }
 
     private boolean night() {
-        return Math.floorMod(traveler.level().getDayTime(), 24000L) >= 12000L;
+        return TravelerSchedule.evening(traveler);
+    }
+
+    /** 农民、伐木工、牧场工使用 18 格回箱阈值与停工后回箱规则。 */
+    private boolean bulkCarrier() {
+        var profession = traveler.getProgression().getProfession();
+        return profession == TravelerProgression.Profession.FARMER
+                || profession == TravelerProgression.Profession.LUMBERJACK
+                || profession == TravelerProgression.Profession.RANCHER;
+    }
+
+    private boolean returnCargoDue() {
+        return bulkCarrier() ? inventory.occupiedSlots() >= 18 : inventory.cargoPercent() >= 80;
+    }
+
+    /** 18:00 停工后、尚未休息前，批量搬运职业需要先回箱存放一次。 */
+    public boolean isEveningDeliveryPending() {
+        return working() && bulkCarrier() && night() && !eveningDepositDone
+                && eveningDepositTicks < 600 && inventory.hasCargo();
     }
 
     public void serverTick() {
@@ -196,15 +218,42 @@ public final class TravelerWork extends Goal {
             if (hasTask()) interrupt();
             wasSleeping = false;
             returningToWork = false;
+            eveningDepositDone = false;
+            eveningDepositTicks = 0;
             status = Status.INACTIVE;
             return;
+        }
+        if (!night()) {
+            eveningDepositDone = false;
+            eveningDepositTicks = 0;
+        } else if (traveler.getTarget() == null && bulkCarrier()) {
+            if (!inventory.hasCargo()) {
+                eveningDepositDone = true;
+                eveningDepositTicks = 0;
+            } else if (!eveningDepositDone) {
+                eveningDepositTicks++;
+                if (eveningDepositTicks >= 600) {
+                    eveningDepositDone = true;
+                }
+            }
         }
         if (traveler.getTarget() != null) {
             if (hasTask() || status != Status.COMBAT) interrupt();
             inventory.equipForCombat();
             status = Status.COMBAT;
-        } else if (night() && hasTask()) {
-            interrupt();
+        } else if (night()) {
+            if (hasTask()) interrupt();
+            if (working()) {
+                if (isEveningDeliveryPending()) {
+                    status = Status.RETURNING_STORAGE;
+                } else if (traveler.isSleeping()) {
+                    status = Status.SLEEPING;
+                } else if (traveler.getSleep().getStatus() == TravelerSleep.Status.GOING_TO_BED) {
+                    status = Status.GOING_TO_BED;
+                } else {
+                    status = Status.RESTING;
+                }
+            }
         } else if (traveler.isNoAi() || traveler.isLeashed() || traveler.isVehicle()
                 || traveler.isPassenger() && !TravelerMounts.isRiding(traveler)) {
             interrupt();
@@ -238,7 +287,7 @@ public final class TravelerWork extends Goal {
 
     @Override
     public boolean canUse() {
-        return !interrupted();
+        return !interrupted() && (!night() || isEveningDeliveryPending());
     }
 
     @Override
@@ -279,7 +328,18 @@ public final class TravelerWork extends Goal {
             return;
         }
         if (night()) {
-            rest(traveler.getSleep().getStatus());
+            if (isEveningDeliveryPending()) {
+                if (target != null || cooking.hasTask()) releaseTask();
+                returningCargo = true;
+                tickStorage();
+                if (!inventory.hasCargo()) {
+                    eveningDepositDone = true;
+                    eveningDepositTicks = 0;
+                    returningCargo = false;
+                }
+            } else {
+                rest(traveler.getSleep().getStatus());
+            }
             return;
         }
         if (traveler.getProgression().getProfession() == TravelerProgression.Profession.RANCHER) {
@@ -306,7 +366,7 @@ public final class TravelerWork extends Goal {
             inventory.releaseMissingReservations();
         }
         if (retryTicks > 0) return;
-        if (inventory.cargoPercent() >= 80) returningCargo = true;
+        if (returnCargoDue()) returningCargo = true;
         if (returningCargo || inventory.needsTool() || inventory.needsReplacement()
                 || inventory.needsSupplies() || !inventory.equipForWork()) {
             tickStorage();
@@ -335,7 +395,7 @@ public final class TravelerWork extends Goal {
             actionTicks = 0;
         }
         if (target == null) {
-            if (inventory.hasCargo()) {
+            if (inventory.hasCargo() && !bulkCarrier()) {
                 returningCargo = true;
                 tickStorage();
             } else {
@@ -539,7 +599,7 @@ public final class TravelerWork extends Goal {
         }
         if (ranch.has(traveler)) awaitingRanchClaim = false;
         if (!inventory.hasCargo()) returningCargo = false;
-        else if (inventory.cargoPercent() >= 80 || awaitingRanchClaim && !ranch.requested(traveler)) returningCargo = true;
+        else if (returnCargoDue()) returningCargo = true;
         if (returningCargo) {
             if (ranch.requested(traveler)) releaseTask();
             awaitingRanchClaim = false;
@@ -888,7 +948,7 @@ public final class TravelerWork extends Goal {
                 && (ranching().has(traveler) || ranching().requested(traveler))) {
             ranching().release(traveler);
             inventory.releaseMissingReservations();
-            if (inventory.hasCargo()) returningCargo = true;
+            if (inventory.hasCargo() && (!bulkCarrier() || returnCargoDue())) returningCargo = true;
             actionTicks = 0;
             generation++;
             resetRanchMovement();
@@ -928,7 +988,7 @@ public final class TravelerWork extends Goal {
         if (farmer() && workplace != null) {
             // Atop 15/16-high farmland the feet are in the soil block, but the walk node is above it.
             BlockPos node = BlockPos.containing(traveler.position().add(0.0, 0.5, 0.0));
-            if (traveler.onGround() && !traveler.isInLiquid()
+            if (traveler.onGround() && (!traveler.isInLiquid() || TravelerWorkNavigation.isShallowWaterStand(traveler, node))
                     && TravelerWorksites.containsBox(traveler, traveler.getBoundingBox())
                     && TravelerWorksites.get((ServerLevel)traveler.level()).farming().contains(
                             TravelerWorksites.siteId(traveler), traveler.level().dimension().location(), node)

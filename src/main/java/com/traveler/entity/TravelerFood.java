@@ -1,6 +1,7 @@
 package com.traveler.entity;
 
 import com.traveler.TravelerConfig;
+import com.traveler.compat.TravelerFarmersDelight;
 import javax.annotation.Nullable;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -47,7 +48,13 @@ public final class TravelerFood {
             }
             ItemStack consumed = stack.copyWithCount(1);
             ItemStack remainder = remainder(stack, food);
-            stack.shrink(1);
+            if (entity.getProgression().getProfession() == TravelerProgression.Profession.CHEF) {
+                if (!entity.getWork().getInventory().consumePersonal(slot, 1)) {
+                    continue;
+                }
+            } else {
+                stack.shrink(1);
+            }
             entity.heal(healing);
             entity.setFoodCooldownTicks(TravelerConfig.COOLDOWN_TICKS.get());
             returnRemainder(entity, supplies, slot, remainder);
@@ -110,9 +117,8 @@ public final class TravelerFood {
     }
 
     private static ItemStack remainder(ItemStack stack, FoodProperties food) {
-        // Food conversion and crafting remainder are alternatives for the same consumed item.
-        return food.usingConvertsTo().map(ItemStack::copy)
-                .orElseGet(() -> stack.copyWithCount(1).getCraftingRemainingItem().copy());
+        // 原版与农夫乐事碗/瓶装食物共用同一容器返还规则：转化容器优先，其次物品自带返还物。
+        return TravelerFarmersDelight.remainder(stack, food);
     }
 
     private static void returnRemainder(TravelerEntity entity, SimpleContainer supplies, int slot, ItemStack remainder) {

@@ -170,6 +170,18 @@ public final class TravelerWorkInventory {
         return false;
     }
 
+    /** 27 格补给背包中已有物品的格数（包含采集物与随身物资）。 */
+    public int occupiedSlots() {
+        reconcileCargo();
+        int occupied = 0;
+        for (int slot = 0; slot < cargo.length; slot++) {
+            if (!supplies().getItem(slot).isEmpty()) {
+                occupied++;
+            }
+        }
+        return occupied;
+    }
+
     public boolean canFit(List<ItemStack> stacks) {
         List<ItemStack> simulation = new ArrayList<>(cargo.length);
         for (int slot = 0; slot < cargo.length; slot++) {
@@ -646,6 +658,42 @@ public final class TravelerWorkInventory {
         return finishKitchen(consumed, products, remainders, ItemStack.EMPTY, worldChange);
     }
 
+    public boolean canFinishKitchen(List<ItemStack> consumed, List<ItemStack> products) {
+        reconcileCargo();
+        int[] simulatedKitchen = kitchen.clone();
+        List<ItemStack> simulated = new ArrayList<>(cargo.length);
+        for (int slot = 0; slot < cargo.length; slot++) simulated.add(supplies().getItem(slot).copy());
+        for (ItemStack required : consumed) {
+            int left = required.getCount();
+            for (int slot = 0; slot < simulatedKitchen.length && left > 0; slot++) {
+                ItemStack current = simulated.get(slot);
+                if (!ItemStack.isSameItemSameComponents(current, required)) continue;
+                int moved = Math.min(left, simulatedKitchen[slot]);
+                current.shrink(moved);
+                simulatedKitchen[slot] -= moved;
+                left -= moved;
+            }
+            if (left > 0) return false;
+        }
+        for (ItemStack stack : products) {
+            int remaining = stack.getCount();
+            for (int pass = 0; pass < 2 && remaining > 0; pass++) {
+                for (int slot = 0; slot < simulated.size() && remaining > 0; slot++) {
+                    ItemStack current = simulated.get(slot);
+                    if (pass == 0 ? current.isEmpty() || !ItemStack.isSameItemSameComponents(current, stack)
+                            : !current.isEmpty()) continue;
+                    int moved = Math.min(remaining, supplies().getMaxStackSize(stack) - current.getCount());
+                    if (moved <= 0) continue;
+                    if (current.isEmpty()) simulated.set(slot, stack.copyWithCount(moved));
+                    else current.grow(moved);
+                    remaining -= moved;
+                }
+            }
+            if (remaining > 0) return false;
+        }
+        return true;
+    }
+
     boolean finishKitchen(List<ItemStack> consumed, List<ItemStack> products, List<ItemStack> remainders,
             ItemStack personalFuel, BooleanSupplier worldChange) {
         if (traveler.level().isClientSide) return false;
@@ -883,6 +931,25 @@ public final class TravelerWorkInventory {
                 ? Math.max(0, count - reservedInSlot(slot) - kitchen[slot] - (profession() == Profession.CHEF ? cargo[slot] : 0)) : count;
     }
 
+    /** 只消耗槽位中的私人物品部分，保留厨师工作货舱与厨房原料计数。 */
+    public boolean consumePersonal(int slot, int amount) {
+        if (traveler.level().isClientSide || amount <= 0 || slot < 0 || slot >= cargo.length) return false;
+        reconcileCargo();
+        if (availableForPersonalUse(slot) < amount) return false;
+        ItemStack stack = supplies().getItem(slot);
+        if (stack.isEmpty()) return false;
+        changing = true;
+        try {
+            stack.shrink(amount);
+            if (stack.isEmpty()) supplies().setItem(slot, ItemStack.EMPTY);
+            supplies().setChanged();
+            rememberSlots();
+            return true;
+        } finally {
+            changing = false;
+        }
+    }
+
     public void reserve(Item item, int count) {
         if (count <= 0) {
             reservations.remove(item);
@@ -904,12 +971,48 @@ public final class TravelerWorkInventory {
         reservations.clear();
     }
 
+    public static final int MAIN_HAND_TOOL = 27;
+    public static final int OFF_HAND_TOOL = 28;
+
+    /** 查找厨师当前主手/副手或补给栏中未被厨房计划占用的工具槽位。 */
+    public int findToolSlot(Predicate<ItemStack> predicate) {
+        reconcileCargo();
+        ItemStack main = traveler.getMainHandItem();
+        if (!main.isEmpty() && predicate.test(main)) return MAIN_HAND_TOOL;
+        ItemStack off = traveler.getOffhandItem();
+        if (!off.isEmpty() && predicate.test(off)) return OFF_HAND_TOOL;
+        for (int slot = 0; slot < cargo.length; slot++) {
+            if (kitchen[slot] > 0) continue;
+            ItemStack stack = supplies().getItem(slot);
+            if (!stack.isEmpty() && predicate.test(stack)) return slot;
+        }
+        return -1;
+    }
+
+    public ItemStack toolStack(int slot) {
+        if (slot == MAIN_HAND_TOOL) return traveler.getMainHandItem();
+        if (slot == OFF_HAND_TOOL) return traveler.getOffhandItem();
+        return slot >= 0 && slot < cargo.length ? supplies().getItem(slot) : ItemStack.EMPTY;
+    }
+
+    public void setToolStack(int slot, ItemStack stack) {
+        if (slot == MAIN_HAND_TOOL) {
+            traveler.setItemSlot(EquipmentSlot.MAINHAND, stack);
+        } else if (slot == OFF_HAND_TOOL) {
+            traveler.setItemSlot(EquipmentSlot.OFFHAND, stack);
+        } else if (slot >= 0 && slot < cargo.length) {
+            supplies().setItem(slot, stack);
+            supplies().setChanged();
+        }
+    }
+
     public boolean isWorkTool(ItemStack stack) {
         if (stack.isEmpty()) {
             return false;
         }
         return switch (profession()) {
-            case FARMER -> stack.is(ItemTags.HOES) || stack.canPerformAction(ItemAbilities.HOE_TILL);
+            case FARMER -> stack.is(ItemTags.HOES) || stack.canPerformAction(ItemAbilities.HOE_TILL)
+                    || com.traveler.compat.TravelerFarmersDelight.isKnife(stack);
             case FISHER -> stack.getItem() instanceof FishingRodItem;
             case LUMBERJACK -> stack.is(ItemTags.AXES) || stack.canPerformAction(ItemAbilities.AXE_STRIP);
             case RANCHER -> stack.is(net.minecraft.world.item.Items.SHEARS) || stack.canPerformAction(ItemAbilities.SHEARS_DIG);
@@ -988,16 +1091,32 @@ public final class TravelerWorkInventory {
     @Nullable
     public static Container containerAt(ServerLevel level, BlockPos pos, Predicate<BlockPos> allowed) {
         List<BlockPos> positions = containerPositions(level, pos, allowed);
-        if (positions.isEmpty() || !(level.getBlockEntity(positions.getFirst()) instanceof Container first)) {
-            return null;
+        if (positions.isEmpty()) return null;
+        Container first = containerAtPoint(level, positions.getFirst());
+        if (first == null) return null;
+        if (positions.size() == 1) return first;
+        Container second = containerAtPoint(level, positions.get(1));
+        return second == null ? null : new CompoundContainer(first, second);
+    }
+
+    @Nullable
+    private static Container containerAtPoint(ServerLevel level, BlockPos pos) {
+        // 农夫乐事篮子/橱柜优先走其注册的 IItemHandler 能力，保留容器自身的槽位与冷却规则。
+        if (com.traveler.compat.TravelerFarmersDelight.isSupportedContainerBlock(level.getBlockState(pos).getBlock())) {
+            var handler = level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, null);
+            if (handler != null) return new com.traveler.compat.ItemHandlerContainer(level, pos, handler);
         }
-        return positions.size() == 1 ? first
-                : level.getBlockEntity(positions.get(1)) instanceof Container second
-                        ? new CompoundContainer(first, second) : null;
+        return level.getBlockEntity(pos) instanceof Container container ? container : null;
+    }
+
+    private static boolean isContainerPoint(ServerLevel level, BlockPos pos) {
+        if (level.getBlockEntity(pos) instanceof Container) return true;
+        return com.traveler.compat.TravelerFarmersDelight.isSupportedContainerBlock(level.getBlockState(pos).getBlock())
+                && level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, pos, null) != null;
     }
 
     public static List<BlockPos> containerPositions(ServerLevel level, BlockPos pos, Predicate<BlockPos> allowed) {
-        if (!availableContainerPoint(level, pos, allowed) || !(level.getBlockEntity(pos) instanceof Container)) {
+        if (!availableContainerPoint(level, pos, allowed) || !isContainerPoint(level, pos)) {
             return List.of();
         }
         BlockState state = level.getBlockState(pos);
@@ -1013,7 +1132,7 @@ public final class TravelerWorkInventory {
                 || other.getValue(ChestBlock.TYPE) == state.getValue(ChestBlock.TYPE)
                 || other.getValue(ChestBlock.FACING) != state.getValue(ChestBlock.FACING)
                 || !partner.relative(ChestBlock.getConnectedDirection(other)).equals(pos)
-                || !(level.getBlockEntity(partner) instanceof Container)) {
+                || !isContainerPoint(level, partner)) {
             return List.of();
         }
         return List.of(pos.immutable(), partner.immutable());
@@ -1021,7 +1140,8 @@ public final class TravelerWorkInventory {
 
     private static boolean availableContainerPoint(ServerLevel level, BlockPos pos, Predicate<BlockPos> allowed) {
         return allowed.test(pos) && !level.isOutsideBuildHeight(pos) && level.getWorldBorder().isWithinBounds(pos)
-                && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null;
+                && level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) != null
+                && level.isPositionEntityTicking(pos);
     }
 
     private void unloadSlot(Container container, int sourceSlot) {

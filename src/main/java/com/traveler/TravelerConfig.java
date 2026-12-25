@@ -1,6 +1,7 @@
 package com.traveler;
 
 import net.minecraft.resources.ResourceLocation;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
 public final class TravelerConfig {
@@ -23,6 +24,7 @@ public final class TravelerConfig {
     public static final ModConfigSpec.IntValue TARGET_RETRY_DELAY;
     public static final ModConfigSpec.IntValue WORKSITE_CHUNK_LIMIT;
     public static final ModConfigSpec.IntValue WORKSITE_OWNER_LIMIT;
+    public static final ModConfigSpec.BooleanValue WORKSITE_OWNER_LIMIT_MIGRATED;
     public static final ModConfigSpec.IntValue TREE_LOG_LIMIT;
     public static final ModConfigSpec.IntValue WORKSITE_MEMBER_LIMIT;
     public static final ModConfigSpec.IntValue RANCH_VOLUME_LIMIT;
@@ -66,6 +68,9 @@ public final class TravelerConfig {
         builder.push("worksites");
         WORKSITE_CHUNK_LIMIT = builder.defineInRange("chunksPerWorksite", 9, 1, 25);
         WORKSITE_OWNER_LIMIT = builder.defineInRange("worksitesPerOwner", 16, 1, 16);
+        WORKSITE_OWNER_LIMIT_MIGRATED = builder
+                .comment("Internal migration marker for raising the legacy default worksitesPerOwner value from 4 to 16.")
+                .define("worksitesPerOwnerMigrated", false);
         TREE_LOG_LIMIT = builder.defineInRange("treeLogLimit", 200, 16, 1024);
         WORKSITE_MEMBER_LIMIT = builder.defineInRange("membersPerWorksite", 2, 1, 4);
         RANCH_VOLUME_LIMIT = builder.defineInRange("ranchVolumeLimit", 16384, 256, 16384);
@@ -78,6 +83,25 @@ public final class TravelerConfig {
     }
 
     private TravelerConfig() {
+    }
+
+    public static void migrateLegacyWorksiteOwnerLimit(ModConfig config) {
+        if (config.getSpec() != SPEC || WORKSITE_OWNER_LIMIT_MIGRATED.get()) {
+            return;
+        }
+        if (WORKSITE_OWNER_LIMIT.get() == 4) {
+            WORKSITE_OWNER_LIMIT.set(16);
+        }
+        WORKSITE_OWNER_LIMIT_MIGRATED.set(true);
+        SPEC.save();
+    }
+
+    public static int worksiteOwnerLimit() {
+        int limit = WORKSITE_OWNER_LIMIT.get();
+        if (!WORKSITE_OWNER_LIMIT_MIGRATED.get() && limit == 4) {
+            return 16;
+        }
+        return limit;
     }
 
     private static boolean isTagId(Object value) {

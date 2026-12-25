@@ -92,6 +92,10 @@ public final class TravelerBerserkerEffects {
         Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vec3 root = position(matrix, 0.38F, 0.38F).add(camera);
         Vec3 tip = position(matrix, 0.94F, 0.94F).add(camera);
+        // Alternate render passes (for example shader shadow/preview passes) can use a different
+        // camera or pose matrix; never let those samples pollute the world-space slash trail.
+        Vec3 feet = caster.getPosition(partialTick);
+        if (root.distanceToSqr(feet) > 36.0 || tip.distanceToSqr(feet) > 36.0) return;
         Vec3 middle = root.lerp(tip, 0.5);
         Vec3 half = tip.subtract(root).scale((segment == 3 ? 1.24 : 1.0) * EFFECT_SCALE);
         samples.add(new WeaponSample(middle.subtract(half), middle.add(half), now));
@@ -175,7 +179,8 @@ public final class TravelerBerserkerEffects {
         TRAILS.entrySet().removeIf(entry -> {
             Trail trail = entry.getValue();
             TravelerEntity caster = caster(level, trail.casterId, entry.getKey().caster, trail.start);
-            return caster == null || trail.samples.isEmpty() || now - trail.samples.getLast().time > 2.0;
+            return caster == null || trail.samples.isEmpty() || now - trail.samples.getLast().time > 2.0
+                    || trail.samples.getLast().root.distanceToSqr(caster.position()) > 100.0;
         });
         FEEDBACK.removeIf(entry -> now - entry.payload.gameTime() >= feedbackLifetime(entry.payload)
                 || feedbackCaster(level, entry) == null);
@@ -227,6 +232,7 @@ public final class TravelerBerserkerEffects {
             if (samples.size() >= 2) {
                 WeaponSample after = samples.getLast();
                 WeaponSample before = samples.get(samples.size() - 2);
+                if (now - after.time > lifetime || after.root.distanceToSqr(caster.position()) > 100.0) continue;
                 Vec3 axis = after.tip.subtract(after.root);
                 Vec3 motion = after.tip.subtract(before.tip);
                 motion = motion.subtract(axis.normalize().scale(motion.dot(axis.normalize()))).normalize();

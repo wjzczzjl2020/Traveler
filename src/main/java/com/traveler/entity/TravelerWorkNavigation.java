@@ -47,6 +47,8 @@ public final class TravelerWorkNavigation extends GroundPathNavigation {
 
     public TravelerWorkNavigation(Mob mob, Level level) {
         super(mob, level);
+        // 允许寻路穿过水面节点，农民才能进入一格深的水田维护水稻。
+        setCanFloat(true);
     }
 
     @Override
@@ -367,6 +369,18 @@ public final class TravelerWorkNavigation extends GroundPathNavigation {
         return standPosition(traveler, pos, false);
     }
 
+    /**
+     * 农民可站立的一格深水源：脚下是水（或水稻等含水方块），上方无液体，下方有实心支撑。
+     * 仅对农民开放，其他职业仍沿用原有“站立点不得含水”的规则。
+     */
+    public static boolean isShallowWaterStand(TravelerEntity traveler, BlockPos pos) {
+        if (traveler.getProgression().getProfession() != TravelerProgression.Profession.FARMER) return false;
+        Level level = traveler.level();
+        if (!level.getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) return false;
+        if (!level.getFluidState(pos.above()).isEmpty()) return false;
+        return !level.getBlockState(pos.below()).getCollisionShape(level, pos.below()).isEmpty();
+    }
+
     @Nullable
     public static Vec3 standPosition(TravelerEntity traveler, BlockPos pos, boolean allowAnimals) {
         Level level = traveler.level();
@@ -377,14 +391,16 @@ public final class TravelerWorkNavigation extends GroundPathNavigation {
         if (support.isEmpty()) return null;
         double height = support.max(net.minecraft.core.Direction.Axis.Y);
         PathType pathType = WalkNodeEvaluator.getPathTypeStatic(traveler, pos);
-        if (pathType != PathType.WALKABLE && !(pathType == PathType.OPEN && height >= 0.75)) return null;
+        boolean shallowWater = isShallowWaterStand(traveler, pos);
+        if (pathType != PathType.WALKABLE && !(pathType == PathType.OPEN && height >= 0.75)
+                && !(shallowWater && (pathType == PathType.WATER || pathType == PathType.OPEN))) return null;
         Vec3 point = new Vec3(pos.getX() + 0.5, walkSurface(level, pos), pos.getZ() + 0.5);
         AABB box = traveler.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(point);
         // Leaves have no collision, but the standing check below also rejects tall grass, flowers
         // and other passable decoration when they overlap the body box. Treat any position whose
         // only obstruction is non-solid decoration as usable, so a companion can stand under a
         // canopy instead of reporting "cannot reach" next to an otherwise open trunk.
-        if (!TravelerWorksites.containsBox(traveler, box) || level.containsAnyLiquid(box)
+        if (!TravelerWorksites.containsBox(traveler, box) || !shallowWater && level.containsAnyLiquid(box)
                 || !level.getEntities(traveler, box, entity -> entity.isAlive() && !entity.isSpectator()
                         && (entity.canBeCollidedWith() || entity instanceof net.minecraft.world.entity.LivingEntity
                                 && !(allowAnimals && entity instanceof net.minecraft.world.entity.animal.Animal))).isEmpty()

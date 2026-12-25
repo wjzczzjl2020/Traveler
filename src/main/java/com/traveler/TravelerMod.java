@@ -22,6 +22,7 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -37,6 +38,7 @@ public final class TravelerMod {
         TravelerCurios.register(modEventBus);
         modContainer.registerConfig(ModConfig.Type.SERVER, TravelerConfig.SPEC);
         modEventBus.addListener(this::onCommonSetup);
+        modEventBus.addListener(this::onConfigLoading);
         modEventBus.addListener(TravelerNetwork::registerPayloads);
         NeoForge.EVENT_BUS.addListener(com.traveler.worksite.TravelerWorksites::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.traveler.worksite.TravelerWorksites::onEntityLeave);
@@ -149,5 +151,9 @@ public final class TravelerMod {
     private void onCommonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(WaystonesCompat::initialize);
         LOGGER.info("Traveler common setup complete");
+    }
+
+    private void onConfigLoading(ModConfigEvent.Loading event) {
+        TravelerConfig.migrateLegacyWorksiteOwnerLimit(event.getConfig());
     }
 }

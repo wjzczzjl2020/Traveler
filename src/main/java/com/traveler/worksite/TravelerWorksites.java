@@ -1,6 +1,7 @@
 package com.traveler.worksite;
 
 import com.traveler.TravelerConfig;
+import com.traveler.compat.TravelerFarmersDelight;
 import com.traveler.entity.TravelerEntity;
 import com.traveler.entity.TravelerMovement;
 import com.traveler.entity.TravelerProgression;
@@ -333,7 +334,7 @@ public final class TravelerWorksites extends SavedData {
             settings = TravelerWorksiteSettings.defaults();
         }
         long ownerSiteCount = worksites.values().stream().filter(value -> value.owner.equals(player.getUUID())).count();
-        if (site == null && ownerSiteCount >= TravelerConfig.WORKSITE_OWNER_LIMIT.get()) {
+        if (site == null && ownerSiteCount >= TravelerConfig.worksiteOwnerLimit()) {
             return "site_limit";
         }
         Worksite previous = siteFor(character);
@@ -834,7 +835,9 @@ public final class TravelerWorksites extends SavedData {
         }
         for (BlockPos point : view.settings().processors()) {
             BlockState state = level.getBlockState(point);
-            if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)) return "processor";
+            if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)
+                    && !TravelerFarmersDelight.isCookingPot(state)
+                    && !TravelerFarmersDelight.isCuttingBoard(state)) return "processor";
         }
         Set<BlockPos> inputs = new HashSet<>();
         for (BlockPos point : view.settings().inputs()) {

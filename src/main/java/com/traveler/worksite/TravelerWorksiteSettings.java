@@ -1,8 +1,9 @@
 package com.traveler.worksite;
 
+import com.traveler.compat.TravelerFarmersDelight;
 import com.traveler.entity.TravelerEntity;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Stream;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,12 +47,20 @@ public record TravelerWorksiteSettings(@Nullable BlockPos ranchMin, @Nullable Bl
 
     public static List<ResourceLocation> cookingChoices(TravelerEntity traveler) {
         var recipes = traveler.level().getRecipeManager();
-        return Stream.concat(
-                recipes.getAllRecipesFor(RecipeType.SMELTING).stream()
-                        .filter(holder -> holder.value().getClass() == SmeltingRecipe.class),
-                recipes.getAllRecipesFor(RecipeType.SMOKING).stream()
-                        .filter(holder -> holder.value().getClass() == SmokingRecipe.class))
-                .map(holder -> holder.value().getResultItem(traveler.registryAccess()))
+        List<net.minecraft.world.item.ItemStack> results = new ArrayList<>();
+        recipes.getAllRecipesFor(RecipeType.SMELTING).stream()
+                .filter(holder -> holder.value().getClass() == SmeltingRecipe.class)
+                .forEach(holder -> results.add(holder.value().getResultItem(traveler.registryAccess())));
+        recipes.getAllRecipesFor(RecipeType.SMOKING).stream()
+                .filter(holder -> holder.value().getClass() == SmokingRecipe.class)
+                .forEach(holder -> results.add(holder.value().getResultItem(traveler.registryAccess())));
+        for (var holder : TravelerFarmersDelight.cookingRecipes(recipes)) {
+            results.add(holder.value().getResultItem(traveler.registryAccess()));
+        }
+        for (var holder : TravelerFarmersDelight.cuttingRecipes(recipes)) {
+            results.add(holder.value().getResultItem(traveler.registryAccess()));
+        }
+        return results.stream()
                 .filter(stack -> !stack.isEmpty() && stack.getFoodProperties(traveler) != null)
                 .map(stack -> BuiltInRegistries.ITEM.getKey(stack.getItem()))
                 .distinct().sorted().toList();
