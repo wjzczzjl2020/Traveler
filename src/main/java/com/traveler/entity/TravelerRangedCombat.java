@@ -985,8 +985,10 @@ public final class TravelerRangedCombat {
         Vec3 position = TravelerMounts.isRiding(traveler) ? traveler.getVehicle().position() : traveler.position();
         double clearance = clearance(position, threats);
         boolean necromancer = traveler.getProgression().getProfession() == TravelerProgression.Profession.NECROMANCER;
-        retreating = clearance < (necromancer || retreating ? 8.0 : 6.0);
-        approaching = !retreating && distance > (necromancer || approaching ? 256.0 : 324.0);
+        boolean frostMage = traveler.getProgression().isFrostMage();
+        boolean caster = necromancer || frostMage;
+        retreating = clearance < (caster || retreating ? 8.0 : 6.0);
+        approaching = !retreating && distance > (caster || approaching ? 256.0 : 324.0);
         if (retreating != wasRetreating) {
             nextRepathTick = 0;
         }
@@ -1028,7 +1030,18 @@ public final class TravelerRangedCombat {
             } else {
                 traveler.shadow().tryStart(target);
             }
-        } else if (!necromancer && !traveler.isRicochetCasting() && !traveler.isPiercingArrowCasting()
+        } else if (frostMage) {
+            if (!traveler.frostSkills().tryStartSelfTomb(threats)) {
+                if (visible && !traveler.frostSkills().tryStartGlacier(target)
+                        && !traveler.frostSkills().tryStartBlizzard(target)
+                        && !traveler.frostSkills().tryStartSpikes(threats, target)
+                        && !traveler.frostSkills().tryStartLance(target)
+                        && !traveler.frostSkills().tryStartTomb(target)
+                        && !traveler.frostSkills().tryStartIceCone(target)) {
+                    traveler.frostBolt().tryStart(target);
+                }
+            }
+        } else if (!caster && !traveler.isRicochetCasting() && !traveler.isPiercingArrowCasting()
                 && !traveler.isArrowRainCasting() && !traveler.isHunterShotCasting()
                 && !traveler.isSkystrikeCasting()) {
             if (visible) {

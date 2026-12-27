@@ -117,6 +117,18 @@ public final class TravelerMod {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, CommandScepterItem::onRightClickEntity);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.traveler.entity.TravelerMounts::onInteract);
         NeoForge.EVENT_BUS.addListener(TravelerRevival::registerCommands);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrost::onEntityTickPre);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrost::onEntityTick);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrost::onStartTracking);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrost::onLeave);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrost::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrost::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrostSkills::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrostFocus::onEntityTick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.traveler.entity.TravelerFrostFocus::onIncomingDamage);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrostFocus::onLeave);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrostFocus::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerFrostFocus::onServerStopped);
         NeoForge.EVENT_BUS.addListener(com.traveler.world.TravelerVillageSpawns::onChunkLoad);
         NeoForge.EVENT_BUS.addListener(com.traveler.world.TravelerVillageSpawns::onServerTick);
         NeoForge.EVENT_BUS.addListener(com.traveler.world.TravelerVillageSpawns::onServerStopped);

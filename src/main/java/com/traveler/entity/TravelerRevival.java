@@ -162,6 +162,8 @@ public final class TravelerRevival {
         }
         material.shrink(1);
         player.getInventory().setChanged();
+        revived.getBiography().recordRevival(level, revived, player.getGameProfile().getName());
+        revived.syncBiography();
         TravelerRoster.recordAlive(revived);
         level.playSound(null, revived.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.NEUTRAL, 0.7F, 1.1F);
         return Result.SUCCESS;

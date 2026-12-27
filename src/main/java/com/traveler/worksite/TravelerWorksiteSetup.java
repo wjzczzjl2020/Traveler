@@ -60,6 +60,9 @@ public final class TravelerWorksiteSetup {
             farmMin = view == null ? null : view.farmMin();
             farmMax = view == null ? null : view.farmMax();
             settings = view == null ? TravelerWorksiteSettings.defaults() : view.settings();
+            if (profession == Profession.CHEF) {
+                settings = settings.withMealOutput(storage);
+            }
             if (view != null) chunks.addAll(view.chunks());
             selection = view == null ? Selection.STORAGE : Selection.NONE;
             if (profession == Profession.FARMER) {
@@ -230,6 +233,9 @@ public final class TravelerWorksiteSetup {
                     return true;
                 }
                 draft.storage = pos.immutable();
+                if (draft.profession == Profession.CHEF) {
+                    draft.settings = draft.settings.withMealOutput(draft.storage);
+                }
                 draft.selection = draft.profession == Profession.RANCHER ? Selection.RANCH_FIRST : Selection.WORKPLACE;
                 message(player, draft.profession == Profession.RANCHER ? "select_ranch_first" : "select_workplace");
                 return true;
@@ -355,7 +361,10 @@ public final class TravelerWorksiteSetup {
                 if (draft.profession != Profession.CHEF) return "profession";
                 draft.selection = Selection.PROCESSOR;
             }
-            case TravelerWorksiteNetwork.SELECT_OUTPUT -> draft.selection = Selection.OUTPUT;
+            case TravelerWorksiteNetwork.SELECT_OUTPUT -> {
+                if (draft.profession == Profession.CHEF) return "invalid";
+                draft.selection = Selection.OUTPUT;
+            }
             case TravelerWorksiteNetwork.SELECT_RANCH -> {
                 if (draft.profession != Profession.RANCHER) return "profession";
                 draft.selection = Selection.RANCH_FIRST;
@@ -371,6 +380,7 @@ public final class TravelerWorksiteSetup {
                 return "";
             }
             case TravelerWorksiteNetwork.CLEAR_OUTPUT -> {
+                if (draft.profession == Profession.CHEF) return "invalid";
                 draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
                         settings.inputs(), settings.processors(), null, settings.shearing(),
                         settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());

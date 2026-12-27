@@ -21,6 +21,14 @@ final class TravelerModel extends PlayerModel<TravelerEntity> {
     private final TravelerBedrockAnimation rain;
     private final TravelerBedrockAnimation prison, deadReturn;
     private final TravelerBedrockAnimation shadow;
+    private final TravelerBedrockAnimation frost;
+    private final TravelerBedrockAnimation frostCone;
+    private final TravelerBedrockAnimation frostTomb;
+    private final TravelerBedrockAnimation frostTombSelf;
+    private final TravelerBedrockAnimation frostLance;
+    private final TravelerBedrockAnimation frostBlizzard;
+    private final TravelerBedrockAnimation frostSpikes;
+    private final TravelerBedrockAnimation frostGlacier;
     private final TravelerBerserkerAnimation berserker;
     private TravelerBedrockAnimation berserkerAnimation;
     private float berserkerTick = -1.0F;
@@ -60,6 +68,21 @@ final class TravelerModel extends PlayerModel<TravelerEntity> {
         this.deadReturn = new TravelerBedrockAnimation(resources, bone, "animation.traveler.necromancer.return_of_the_dead");
         this.shadow = new TravelerBedrockAnimation(resources, slim ? "traveler_necromancer_shadow_slim.animation.json"
                 : "traveler_necromancer_shadow_classic.animation.json", "animation.traveler.necromancer.shadow_bolt");
+        this.frost = new TravelerBedrockAnimation(resources, slim ? "traveler_frost_slim.animation.json"
+                : "traveler_frost_classic.animation.json", "animation.traveler.frost.ice_shard");
+        this.frostCone = new TravelerBedrockAnimation(resources, slim ? "traveler_frost_cone_slim.animation.json"
+                : "traveler_frost_cone_classic.animation.json", "animation.traveler.frost.ice_cone");
+        String tomb = slim ? "traveler_frost_tomb_slim.animation.json" : "traveler_frost_tomb_classic.animation.json";
+        this.frostTomb = new TravelerBedrockAnimation(resources, tomb, "animation.traveler.frost.frost_tomb");
+        this.frostTombSelf = new TravelerBedrockAnimation(resources, tomb, "animation.traveler.frost.frost_tomb_self");
+        this.frostLance = new TravelerBedrockAnimation(resources, slim ? "traveler_frost_lance_slim.animation.json"
+                : "traveler_frost_lance_classic.animation.json", "animation.traveler.frost.ice_lance");
+        this.frostBlizzard = new TravelerBedrockAnimation(resources, slim ? "traveler_frost_blizzard_slim.animation.json"
+                : "traveler_frost_blizzard_classic.animation.json", "animation.traveler.frost.blizzard");
+        this.frostSpikes = new TravelerBedrockAnimation(resources, slim ? "traveler_frost_spikes_slim.animation.json"
+                : "traveler_frost_spikes_classic.animation.json", "animation.traveler.frost.ice_spikes");
+        this.frostGlacier = new TravelerBedrockAnimation(resources, slim ? "traveler_frost_glacier_slim.animation.json"
+                : "traveler_frost_glacier_classic.animation.json", "animation.traveler.frost.glacier_shatter");
     }
 
     net.minecraft.world.phys.Vec3 siphonAnchor(TravelerEntity entity, float tick, float partial, boolean chest) {
@@ -68,6 +91,10 @@ final class TravelerModel extends PlayerModel<TravelerEntity> {
 
     net.minecraft.world.phys.Vec3 shadowAnchor(TravelerEntity entity, float tick, float partial) {
         return spellAnchor(entity, tick, partial, false, shadow);
+    }
+
+    net.minecraft.world.phys.Vec3 frostAnchor(TravelerEntity entity, float tick, float partial) {
+        return spellAnchor(entity, tick, partial, false, frost);
     }
 
     private net.minecraft.world.phys.Vec3 spellAnchor(TravelerEntity entity, float tick, float partial, boolean chest,
@@ -87,9 +114,9 @@ final class TravelerModel extends PlayerModel<TravelerEntity> {
         part.translateAndRotate(pose);
         part.loadPose(saved);
         float x = chest ? 0.1F : (slim ? -0.5F : -1F) * (left ? -1 : 1);
-        float y = chest ? 4 : animation == shadow ? 10 : 9.85F;
+        float y = chest ? 4 : animation == shadow || animation == frost ? 10 : 9.85F;
         var offset = pose.last().pose().transformPosition(new org.joml.Vector3f(x, y, chest ? -2.48F : 0).div(16));
-        if (animation == shadow) {
+        if (animation == shadow || animation == frost) {
             offset.add(new org.joml.Vector3f(0, 0, 0.15F * scale).rotateY(-yaw * net.minecraft.util.Mth.DEG_TO_RAD));
         }
         return entity.getPosition(partial).add(offset.x, offset.y, offset.z);
@@ -209,21 +236,47 @@ final class TravelerModel extends PlayerModel<TravelerEntity> {
         root.getAllParts().forEach(ModelPart::resetPose);
         super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
         boolean summoning = entity.isSummoning();
+        net.minecraft.nbt.CompoundTag frostSkill = entity.frostSkillState();
+        int frostKind = frostSkill.getInt("Kind");
+        if (frostKind > 0) {
+            int duration = frostKind == 1 ? 18 : frostKind == 2 ? 20 : frostKind == 3 ? 35 : frostKind == 4 ? 16
+                    : frostKind == 5 ? 32 : frostKind == 6 ? 22 : frostKind == 7 ? 36 : 0;
+            float skillTick = (entity.level().getGameTime() - frostSkill.getLong("Start"))
+                    + (ageInTicks - entity.tickCount);
+            if (duration > 0 && skillTick >= 0.0F && skillTick < duration) {
+                TravelerBedrockAnimation cast = frostKind == 1 ? frostCone : frostKind == 2 ? frostTomb
+                        : frostKind == 3 ? frostTombSelf : frostKind == 4 ? frostLance
+                        : frostKind == 5 ? frostBlizzard : frostKind == 6 ? frostSpikes : frostGlacier;
+                boolean left = entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
+                cast.apply(head, "head", skillTick, left);
+                cast.apply(body, "body", skillTick, left);
+                if (TravelerMounts.isRiding(entity)) body.xRot *= 0.6F;
+                cast.apply(rightArm, left ? "left_arm" : "right_arm", skillTick, left);
+                cast.apply(leftArm, left ? "right_arm" : "left_arm", skillTick, left);
+                hat.copyFrom(head);
+                jacket.copyFrom(body);
+                rightSleeve.copyFrom(rightArm);
+                leftSleeve.copyFrom(leftArm);
+                return;
+            }
+        }
         boolean draining = entity.siphonTargetId() != 0 && entity.siphonBreakTick() < 0;
         boolean raining = entity.rainState().getBoolean("Casting");
         boolean shooting = entity.shadowState().getBoolean("Casting");
+        boolean frosting = entity.frostState().getBoolean("Casting");
         boolean imprisoning = entity.prisonState().getBoolean("Casting");
         boolean returning = entity.returnState().getBoolean("Casting");
-        if ((returning || imprisoning || raining || shooting || draining || summoning || entity.swarmStart() >= 0) && entity.isAlive()) {
+        if ((returning || imprisoning || raining || shooting || frosting || draining || summoning || entity.swarmStart() >= 0) && entity.isAlive()) {
             long start = returning ? entity.returnState().getLong("Start")
                     : imprisoning ? entity.prisonState().getLong("Start") : raining ? entity.rainState().getLong("Start")
-                    : shooting ? entity.shadowState().getLong("Start")
+                    : shooting ? entity.shadowState().getLong("Start") : frosting ? entity.frostState().getLong("Start")
                     : draining ? entity.siphonStart() : summoning ? entity.getSummonStart() : entity.swarmStart();
             float tick = (entity.level().getGameTime() - start) + (ageInTicks - entity.tickCount);
-            int duration = returning ? 40 : imprisoning ? 20 : raining ? 36 : shooting ? 10 : draining ? 72 : summoning ? 24 : 16;
+            int duration = returning ? 40 : imprisoning ? 20 : raining ? 36 : shooting ? 10 : frosting ? 10
+                    : draining ? 72 : summoning ? 24 : 16;
             if (tick >= 0.0F && tick < duration) {
                 TravelerBedrockAnimation cast = returning ? deadReturn : imprisoning ? prison : raining ? rain : shooting ? shadow
-                        : draining ? siphon : summoning ? summon : swarm;
+                        : frosting ? frost : draining ? siphon : summoning ? summon : swarm;
                 boolean left = entity.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
                 cast.apply(head, "head", tick, left);
                 cast.apply(body, "body", tick, left);

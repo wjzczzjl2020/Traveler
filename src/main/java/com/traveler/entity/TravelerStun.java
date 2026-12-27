@@ -72,6 +72,14 @@ public final class TravelerStun extends MobEffect {
         return entity.getPersistentData().getBoolean(CONTROLLED_KEY);
     }
 
+    static boolean isControlling(Mob entity) {
+        return ownsControl(entity);
+    }
+
+    static boolean originalNoAi(Mob entity) {
+        return entity.getPersistentData().getBoolean(ORIGINAL_NO_AI_KEY);
+    }
+
     private static void stopActions(Mob entity) {
         if (!entity.isPassenger()) {
             entity.getNavigation().stop();
@@ -90,9 +98,10 @@ public final class TravelerStun extends MobEffect {
     private static void restoreControl(Mob entity) {
         CompoundTag data = entity.getPersistentData();
         if (data.getBoolean(CONTROLLED_KEY)) {
-            entity.setNoAi(data.getBoolean(ORIGINAL_NO_AI_KEY));
+            boolean original = data.getBoolean(ORIGINAL_NO_AI_KEY);
             data.remove(CONTROLLED_KEY);
             data.remove(ORIGINAL_NO_AI_KEY);
+            entity.setNoAi(original || TravelerFrost.isControlling(entity));
         }
     }
 
@@ -106,7 +115,8 @@ public final class TravelerStun extends MobEffect {
         }
         CompoundTag data = mob.getPersistentData();
         if (!data.getBoolean(CONTROLLED_KEY)) {
-            data.putBoolean(ORIGINAL_NO_AI_KEY, mob.isNoAi());
+            data.putBoolean(ORIGINAL_NO_AI_KEY, TravelerFrost.isControlling(mob)
+                    ? TravelerFrost.originalNoAi(mob) : mob.isNoAi());
             data.putBoolean(CONTROLLED_KEY, true);
         }
         mob.setNoAi(true);

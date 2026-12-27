@@ -663,6 +663,8 @@ public final class TravelerMovement extends Goal {
             }
             source.resetEmptyTime();
             level.resetEmptyTime();
+            moved.getBiography().recordDimension(level, moved);
+            moved.syncBiography();
         } else {
             Vec3 previousPosition = traveler.position();
             traveler.moveTo(destination, traveler.getYRot(), traveler.getXRot());

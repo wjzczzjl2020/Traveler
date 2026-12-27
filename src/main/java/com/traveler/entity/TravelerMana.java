@@ -4,6 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.LivingEntity;
 
 public final class TravelerMana {
+    public static final int ATTACK_INTERVAL_TICKS = 30;
+
     private final TravelerEntity traveler;
     private int current;
     private int regenTicks;
@@ -12,11 +14,55 @@ public final class TravelerMana {
     private int drainTicks;
     private int harvestTicks;
     private int ultimateTicks;
+    private int iceConeTicks;
+    private int frostTombTicks;
+    private int iceLanceTicks;
+    private int blizzardTicks;
+    private int iceSpikesTicks;
+    private int glacierTicks;
 
     public int soulHarvestCooldown() { return harvestTicks; }
     public int ultimateCooldown() { return ultimateTicks; }
+    public int iceConeCooldown() { return iceConeTicks; }
+    public int frostTombCooldown() { return frostTombTicks; }
+    public int iceLanceCooldown() { return iceLanceTicks; }
+    public int blizzardCooldown() { return blizzardTicks; }
+    public int iceSpikesCooldown() { return iceSpikesTicks; }
+    public int glacierCooldown() { return glacierTicks; }
 
     void startUltimate() { ultimateTicks = 300; }
+
+    void startIceCone(int cooldownTicks) {
+        iceConeTicks = cooldownTicks;
+        combatTicks = 100;
+    }
+
+    void startFrostTomb() {
+        frostTombTicks = FrostMageAbility.FROST_TOMB.cooldownSeconds() * 20;
+        combatTicks = 100;
+    }
+
+    void startIceLance() {
+        iceLanceTicks = FrostMageAbility.ICE_LANCE.cooldownSeconds() * 20;
+        combatTicks = 100;
+    }
+
+    void startBlizzard() {
+        blizzardTicks = FrostMageAbility.BLIZZARD.cooldownSeconds() * 20;
+        ultimateTicks = 300;
+        combatTicks = 100;
+    }
+
+    void startIceSpikes() {
+        iceSpikesTicks = FrostMageAbility.ICE_SPIKES.cooldownSeconds() * 20;
+        combatTicks = 100;
+    }
+
+    void startGlacier() {
+        glacierTicks = FrostMageAbility.GLACIER_SHATTER.cooldownSeconds() * 20;
+        ultimateTicks = 300;
+        combatTicks = 100;
+    }
 
     void onSoulHarvest() {
         if (harvestTicks != 0 || !traveler.isAlive() || !isCaster()
@@ -33,12 +79,22 @@ public final class TravelerMana {
         return traveler.getProgression().getProfession() == TravelerProgression.Profession.NECROMANCER;
     }
 
+    boolean isNecromancer() {
+        return isCaster();
+    }
+
+    boolean isMage() {
+        TravelerProgression.Profession profession = traveler.getProgression().getProfession();
+        return profession == TravelerProgression.Profession.NECROMANCER
+                || profession == TravelerProgression.Profession.FROST_MAGE;
+    }
+
     private static int capacity(int level) {
         return 100 + 8 * (level - 1);
     }
 
     public int maximum() {
-        return isCaster() ? capacity(traveler.getProgression().getLevel()) : 0;
+        return isMage() ? capacity(traveler.getProgression().getLevel()) : 0;
     }
 
     public int current() { return current; }
@@ -47,10 +103,11 @@ public final class TravelerMana {
     void initialize() {
         current = maximum();
         regenTicks = combatTicks = attackTicks = drainTicks = harvestTicks = ultimateTicks = 0;
+        iceConeTicks = frostTombTicks = iceLanceTicks = blizzardTicks = iceSpikesTicks = glacierTicks = 0;
     }
 
     void rescale(int oldLevel, int newLevel) {
-        if (isCaster()) current = Math.round((float) current * capacity(newLevel) / capacity(oldLevel));
+        if (isMage()) current = Math.round((float) current * capacity(newLevel) / capacity(oldLevel));
     }
 
     int routineBudget() {
@@ -60,13 +117,13 @@ public final class TravelerMana {
     }
 
     boolean trySpend(int amount) {
-        if (traveler.level().isClientSide || !isCaster() || amount < 0 || current < amount) return false;
+        if (traveler.level().isClientSide || !isMage() || amount < 0 || current < amount) return false;
         current -= amount;
         return true;
     }
 
     void recordCombat(LivingEntity opponent) {
-        if (isCaster() && traveler.getCombat().isAllowedTarget(opponent)) combatTicks = 100;
+        if (isMage() && traveler.getCombat().isAllowedTarget(opponent)) combatTicks = 100;
     }
 
     public boolean inCombat() {
@@ -80,6 +137,12 @@ public final class TravelerMana {
         if (drainTicks > 0) drainTicks--;
         if (harvestTicks > 0) harvestTicks--;
         if (ultimateTicks > 0) ultimateTicks--;
+        if (iceConeTicks > 0) iceConeTicks--;
+        if (frostTombTicks > 0) frostTombTicks--;
+        if (iceLanceTicks > 0) iceLanceTicks--;
+        if (blizzardTicks > 0) blizzardTicks--;
+        if (iceSpikesTicks > 0) iceSpikesTicks--;
+        if (glacierTicks > 0) glacierTicks--;
         LivingEntity target = traveler.getTarget();
         if (traveler.isSkillCasting() || target != null && traveler.getCombat().canEngage(target)) {
             combatTicks = 100;
@@ -96,10 +159,10 @@ public final class TravelerMana {
         return 4.0F + 0.4F * (traveler.getProgression().getLevel() - 1);
     }
 
-    boolean canAttack() { return isCaster() && attackTicks == 0; }
+    boolean canAttack() { return isMage() && attackTicks == 0; }
 
     void startAttack() {
-        attackTicks = 36;
+        attackTicks = ATTACK_INTERVAL_TICKS;
         combatTicks = 100;
     }
 
@@ -117,6 +180,12 @@ public final class TravelerMana {
         tag.putInt("RegenTicks", regenTicks);
         tag.putInt("CombatTicks", combatTicks);
         tag.putInt("ShadowBoltTicks", attackTicks);
+        tag.putInt("IceConeTicks", iceConeTicks);
+        tag.putInt("FrostTombTicks", frostTombTicks);
+        tag.putInt("IceLanceTicks", iceLanceTicks);
+        tag.putInt("BlizzardTicks", blizzardTicks);
+        tag.putInt("IceSpikesTicks", iceSpikesTicks);
+        tag.putInt("GlacierTicks", glacierTicks);
         tag.putInt("RainTicks", traveler.getRainCooldown());
         tag.putInt("PrisonTicks", traveler.getPrisonCooldown());
         tag.putInt("ReturnTicks", traveler.returnTicks());
@@ -139,7 +208,13 @@ public final class TravelerMana {
         current = Math.clamp(tag.getInt("Current"), 0, maximum());
         regenTicks = Math.clamp(tag.getInt("RegenTicks"), 0, 19);
         combatTicks = Math.clamp(tag.getInt("CombatTicks"), 0, 100);
-        attackTicks = Math.clamp(tag.getInt("ShadowBoltTicks"), 0, 36);
+        attackTicks = Math.clamp(tag.getInt("ShadowBoltTicks"), 0, ATTACK_INTERVAL_TICKS);
+        iceConeTicks = Math.clamp(tag.getInt("IceConeTicks"), 0, FrostMageAbility.ICE_CONE.cooldownSeconds() * 20);
+        frostTombTicks = Math.clamp(tag.getInt("FrostTombTicks"), 0, FrostMageAbility.FROST_TOMB.cooldownSeconds() * 20);
+        iceLanceTicks = Math.clamp(tag.getInt("IceLanceTicks"), 0, FrostMageAbility.ICE_LANCE.cooldownSeconds() * 20);
+        blizzardTicks = Math.clamp(tag.getInt("BlizzardTicks"), 0, FrostMageAbility.BLIZZARD.cooldownSeconds() * 20);
+        iceSpikesTicks = Math.clamp(tag.getInt("IceSpikesTicks"), 0, FrostMageAbility.ICE_SPIKES.cooldownSeconds() * 20);
+        glacierTicks = Math.clamp(tag.getInt("GlacierTicks"), 0, FrostMageAbility.GLACIER_SHATTER.cooldownSeconds() * 20);
         drainTicks = Math.clamp(tag.getInt("SoulDrainTicks"), 0, NecromancerAbility.SOUL_DRAIN.cooldownSeconds() * 20);
     }
 }

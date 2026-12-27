@@ -748,6 +748,8 @@ public final class TravelerSkills {
         traveler.prison().cancelCasting();
         traveler.deadReturn().cancelCasting();
         traveler.shadow().cancelCasting();
+        traveler.frostBolt().cancelCasting();
+        traveler.frostSkills().cancelCasting();
         traveler.getRangedCombat().cancelCasting();
         traveler.getBerserkerSkills().cancelCasting();
         cancelWhirlwind();

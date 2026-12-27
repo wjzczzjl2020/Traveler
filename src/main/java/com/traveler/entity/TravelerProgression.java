@@ -20,7 +20,7 @@ public final class TravelerProgression {
     public enum Profession {
         NONE("none"), WARRIOR("warrior"), BERSERKER("berserker"), RANGER("ranger"),
         FARMER("farmer"), FISHER("fisher"), LUMBERJACK("lumberjack"), RANCHER("rancher"), CHEF("chef"),
-        NECROMANCER("necromancer");
+        NECROMANCER("necromancer"), FROST_MAGE("frost_mage");
 
         private final String id;
 
@@ -33,7 +33,8 @@ public final class TravelerProgression {
         }
 
         public boolean isCombatProfession() {
-            return this == WARRIOR || this == BERSERKER || this == RANGER || this == NECROMANCER;
+            return this == WARRIOR || this == BERSERKER || this == RANGER || this == NECROMANCER
+                    || this == FROST_MAGE;
         }
 
         public boolean isLifeProfession() {
@@ -227,6 +228,7 @@ public final class TravelerProgression {
             case BERSERKER -> 4.0;
             case WARRIOR -> 3.0;
             case NECROMANCER -> 2.0;
+            case FROST_MAGE -> 2.0;
             default -> 0.0;
         };
         health.setBaseValue(professionHealth);
@@ -311,6 +313,14 @@ public final class TravelerProgression {
 
     public boolean isBerserker(int requiredLevel) {
         return getProfession() == Profession.BERSERKER && level >= requiredLevel;
+    }
+
+    public boolean isFrostMage() {
+        return getProfession() == Profession.FROST_MAGE;
+    }
+
+    public boolean isFrostMage(int requiredLevel) {
+        return isFrostMage() && level >= requiredLevel;
     }
 
     public boolean hasLevelProgression() {

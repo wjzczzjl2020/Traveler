@@ -279,6 +279,7 @@ public final class TravelerWorksites extends SavedData {
                     settings.inputs(), settings.processors(), settings.mealOutput(), site.settings.shearing(),
                     site.settings.eggCollection(), site.settings.eggHatching(), site.settings.cookedMeals());
         }
+        settings = normalizeChefSettings(profession.id(), storage, settings);
         if (chunks.isEmpty() || chunks.size() > TravelerConfig.WORKSITE_CHUNK_LIMIT.get()) {
             return "chunk_limit";
         }
@@ -733,8 +734,15 @@ public final class TravelerWorksites extends SavedData {
     private static List<BlockPos> containerPoints(BlockPos storage, TravelerWorksiteSettings settings) {
         List<BlockPos> points = new ArrayList<>(settings.inputs());
         points.add(storage);
-        if (settings.mealOutput() != null) points.add(settings.mealOutput());
+        if (settings.mealOutput() != null && !settings.mealOutput().equals(storage)) points.add(settings.mealOutput());
         return points;
+    }
+
+    /** Chef storage container and meal box are merged: the bound storage container is the meal box. */
+    private static TravelerWorksiteSettings normalizeChefSettings(String profession, BlockPos storage,
+            @Nullable TravelerWorksiteSettings settings) {
+        if (settings == null || !TravelerProgression.Profession.CHEF.id().equals(profession)) return settings;
+        return storage.equals(settings.mealOutput()) ? settings : settings.withMealOutput(storage);
     }
 
     private static boolean storedPoint(BlockPos point) {
@@ -764,7 +772,7 @@ public final class TravelerWorksites extends SavedData {
                 || settings.mealOutput() != null && (settings.inputs().contains(settings.mealOutput())
                         || settings.processors().contains(settings.mealOutput()))) return "container_overlap";
         if (profession.equals("chef") && (settings.inputs().isEmpty() || settings.processors().isEmpty())) return "life_settings";
-        if (profession.equals("chef") && settings.mealOutput() == null) return "meal_output";
+        if (profession.equals("chef") && !storage.equals(settings.mealOutput())) return "meal_output";
         if ((settings.ranchMin() == null) != (settings.ranchMax() == null)
                 || profession.equals("rancher") && settings.ranchMin() == null) return "ranch_range";
         if (!chunks.contains(chunkAt(storage)) || !chunks.contains(chunkAt(workplace))) return "life_settings";
@@ -853,7 +861,7 @@ public final class TravelerWorksites extends SavedData {
         }
         if (level.getBlockEntity(view.storage()) instanceof AbstractFurnaceBlockEntity
                 || TravelerWorkInventory.containerAt(level, view.storage(), allowed) == null) return "storage";
-        if (view.settings().mealOutput() != null) {
+        if (view.settings().mealOutput() != null && !view.settings().mealOutput().equals(view.storage())) {
             BlockPos output = view.settings().mealOutput();
             if (level.getBlockEntity(output) instanceof AbstractFurnaceBlockEntity) return "storage";
             List<BlockPos> occupied = TravelerWorkInventory.containerPositions(level, output, allowed);
@@ -948,6 +956,11 @@ public final class TravelerWorksites extends SavedData {
             if (lifeSettings(site.profession)) {
                 TravelerWorksiteSettings settings = row.contains("Settings", Tag.TAG_COMPOUND)
                         ? readSettings(row.getCompound("Settings"), dimension, tag.getInt("DataVersion")) : null;
+                if (settings != null && site.profession.equals(TravelerProgression.Profession.CHEF.id())
+                        && !site.storage.equals(settings.mealOutput())) {
+                    settings = settings.withMealOutput(site.storage);
+                    data.setDirty();
+                }
                 site.settingsInvalid = row.contains("SettingsInvalid")
                         && (!row.contains("SettingsInvalid", Tag.TAG_BYTE) || row.getByte("SettingsInvalid") != 0);
                 if (settings == null || !settingsShapeError(site.profession, site.storage, site.workplace, site.chunks,

@@ -53,6 +53,10 @@ public final class TravelerClientNetwork {
         TravelerArmorBreakEffects.receiveState(payload);
     }
 
+    public static void receiveFrostState(com.traveler.TravelerNetwork.FrostState payload) {
+        TravelerFrostMarks.receiveState(payload);
+    }
+
     public static void receiveEarthshatterTakeoff(com.traveler.TravelerNetwork.EarthshatterTakeoff payload) {
         TravelerEarthshatterEffects.receiveTakeoff(payload);
     }

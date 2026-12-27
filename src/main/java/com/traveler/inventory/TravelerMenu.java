@@ -70,6 +70,7 @@ public final class TravelerMenu extends AbstractContainerMenu {
     public static final int ROSTER_TOGGLE_DEPLOY = 22;
     public static final int ROSTER_DISMISS = 23;
     public static final int TOGGLE_COSMETIC = 24;
+    public static final int CHANGE_TO_FROST_MAGE = 25;
     private static final int DATA_COUNT = 112;
     public int getReturnCooldown() { return Math.max(0, data.get(111)); }
     public int getRainCooldown() { return Math.max(0, data.get(107)); }
@@ -558,7 +559,8 @@ public final class TravelerMenu extends AbstractContainerMenu {
     private static boolean isProfessionCommand(int id) {
         return id == CHANGE_TO_WARRIOR || id == CHANGE_TO_RANGER || id == CHANGE_TO_BERSERKER
                 || id == CHANGE_TO_FARMER || id == CHANGE_TO_FISHER || id == CHANGE_TO_LUMBERJACK
-                || id == CHANGE_TO_RANCHER || id == CHANGE_TO_CHEF || id == CHANGE_TO_NECROMANCER;
+                || id == CHANGE_TO_RANCHER || id == CHANGE_TO_CHEF || id == CHANGE_TO_NECROMANCER
+                || id == CHANGE_TO_FROST_MAGE;
     }
 
     private boolean changeProfession(Player player, int id) {
@@ -578,6 +580,7 @@ public final class TravelerMenu extends AbstractContainerMenu {
             case CHANGE_TO_LUMBERJACK -> TravelerProgression.Profession.LUMBERJACK;
             case CHANGE_TO_RANCHER -> TravelerProgression.Profession.RANCHER;
             case CHANGE_TO_NECROMANCER -> TravelerProgression.Profession.NECROMANCER;
+            case CHANGE_TO_FROST_MAGE -> TravelerProgression.Profession.FROST_MAGE;
             case CHANGE_TO_CHEF -> TravelerProgression.Profession.CHEF;
             default -> TravelerProgression.Profession.NONE;
         };
@@ -717,6 +720,21 @@ public final class TravelerMenu extends AbstractContainerMenu {
 
     public List<TravelerRoster.Entry> getRosterEntries() {
         return List.copyOf(rosterEntries.values());
+    }
+
+    public void handleRename(ServerPlayer player, TravelerNetwork.RenameRequest request) {
+        TravelerEntity target = traveler;
+        if (target == null || !target.getUUID().equals(request.travelerUuid()) || !target.isAlive() || target.isRemoved()
+                || !target.isOwnedBy(player) || target.level() != player.level()
+                || !withinEditRange(player, target) || !target.canManage(player)) {
+            player.displayClientMessage(Component.translatable("message.traveler.unavailable"), true);
+            return;
+        }
+        if (!target.rename(request.name())) {
+            player.displayClientMessage(Component.translatable("message.traveler.rename_invalid"), true);
+            return;
+        }
+        TravelerRoster.recordAlive(target);
     }
 
     public boolean applyRosterBehavior(ServerPlayer player, UUID characterId, int id) {

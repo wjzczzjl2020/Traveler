@@ -97,6 +97,9 @@ public final class TravelerSpellAudio {
         updateSwarm(traveler, origin, now);
         updateSiphon(traveler, origin, now);
         updateShadow(traveler, origin, now);
+        updateFrost(traveler, origin, now);
+        updateFrostSkill(traveler, origin, now);
+        updateBlizzard(traveler, origin, now);
         updatePrison(traveler, origin, now);
         updateReturn(traveler, origin, now);
         updateRain(traveler, origin, now);
@@ -158,6 +161,140 @@ public final class TravelerSpellAudio {
         if (state.contains("Impact") && state.contains("X") && cue("shadowHit", now, state.getLong("Impact"))) {
             play(point(state), SoundEvents.SOUL_SAND_BREAK, 0.45F, 0.83F);
         }
+    }
+
+    private void updateFrost(TravelerEntity traveler, Vec3 origin, long now) {
+        CompoundTag state = traveler.frostState();
+        if (state.isEmpty()) {
+            return;
+        }
+        long start = state.getLong("Start");
+        if (cue("frostCharge", now, start)) {
+            play(origin, SoundEvents.AMETHYST_BLOCK_CHIME, 0.42F, 1.8F);
+        }
+        if (cue("frostRelease", now, start + 5)) {
+            play(origin, SoundEvents.TRIDENT_THROW.value(), 0.45F, 1.65F);
+        }
+        if (state.contains("Impact") && state.contains("X") && cue("frostHit", now, state.getLong("Impact"))) {
+            boolean damaged = state.getBoolean("Damage");
+            play(point(state), SoundEvents.GLASS_BREAK, damaged ? 0.28F : 0.16F, damaged ? 1.6F : 1.3F);
+        }
+    }
+
+    private void updateFrostSkill(TravelerEntity traveler, Vec3 origin, long now) {
+        CompoundTag state = traveler.frostSkillState();
+        if (state.isEmpty() || state.getInt("Kind") <= 0) {
+            return;
+        }
+        int kind = state.getInt("Kind");
+        long start = state.getLong("Start");
+        if (kind == 1) {
+            if (cue("frostConeCharge", now, start)) {
+                play(origin, SoundEvents.AMETHYST_BLOCK_CHIME, 0.42F, 1.1F);
+            }
+            if (cue("frostConeRelease", now, start + 8)) {
+                play(origin, SoundEvents.TRIDENT_THROW.value(), 0.45F, 1.65F);
+            }
+            if (cue("frostConeRelease2", now, start + 10)) {
+                play(origin, SoundEvents.TRIDENT_THROW.value(), 0.45F, 1.65F);
+            }
+            Vec3 aim = frostAim(traveler, state);
+            long hitTime = start + 8 + (long) Math.ceil(traveler.position().add(0.0, 1.3, 0.0).distanceTo(aim) / 1.07);
+            if (cue("frostConeHit", now, hitTime)) {
+                play(aim, SoundEvents.GLASS_BREAK, 0.28F, 1.6F);
+            }
+            return;
+        }
+        if (kind == 4) {
+            if (cue("frostLanceCharge", now, start)) {
+                play(origin, SoundEvents.AMETHYST_BLOCK_CHIME, 0.42F, 1.1F);
+            }
+            if (cue("frostLanceRelease", now, start + 9)) {
+                play(origin, SoundEvents.TRIDENT_THROW.value(), 0.83F, 0.86F);
+            }
+            if (state.contains("Impact") && cue("frostLanceHit", now, state.getLong("Impact"))) {
+                play(point(state), SoundEvents.GLASS_BREAK, 0.55F, 0.93F);
+            }
+            return;
+        }
+        if (kind == 5) {
+            if (cue("blizzardWind", now, start + 4)) {
+                play(origin, SoundEvents.ELYTRA_FLYING, 0.45F, 0.67F);
+            }
+            return;
+        }
+        if (kind == 6) {
+            Vec3 center = point(state);
+            if (cue("spikes0", now, start)) {
+                play(center, SoundEvents.CALCITE_BREAK, 0.65F, 1.18F);
+            }
+            if (cue("spikes7", now, start + 7)) {
+                play(center, SoundEvents.CALCITE_BREAK, 0.65F, 1.075F);
+            }
+            if (cue("spikesBurst", now, start + 14)) {
+                play(center, SoundEvents.GLASS_BREAK, 0.84F, 0.73F);
+            }
+            if (cue("spikesEnd", now, start + 28)) {
+                play(center, SoundEvents.AMETHYST_BLOCK_BREAK, 0.44F, 1.34F);
+            }
+            return;
+        }
+        if (kind == 7) {
+            Vec3 center = point(state);
+            if (cue("glacierCharge", now, start)) {
+                play(origin, SoundEvents.AMETHYST_BLOCK_CHIME, 0.42F, 1.1F);
+            }
+            for (int t = 0; t < 30; t += 7) {
+                if (cue("glacierCrack" + t, now, start + t)) {
+                    play(center, SoundEvents.CALCITE_BREAK, 0.65F, (float) (1.18 - 0.015 * t));
+                }
+            }
+            if (cue("glacierBurst", now, start + 30)) {
+                play(center, SoundEvents.GLASS_BREAK, 0.84F, 0.73F);
+                play(center, SoundEvents.AMETHYST_BLOCK_BREAK, 0.68F, 0.68F);
+            }
+            if (cue("glacierEnd", now, start + 99)) {
+                play(center, SoundEvents.AMETHYST_BLOCK_BREAK, 0.44F, 1.34F);
+            }
+            return;
+        }
+        long cast = state.getLong("Release") > 0 ? state.getLong("Release") : start;
+        if (cue("frostTombStart", now, cast)) {
+            play(origin, SoundEvents.PLAYER_HURT_FREEZE, 0.65F, 0.75F);
+        }
+        if (cue("frostTombPlace", now, cast + 4)) {
+            play(origin, SoundEvents.AMETHYST_BLOCK_PLACE, 0.87F, 0.64F);
+        }
+        long end = state.getLong("End");
+        if (cue("frostTombBreak", now, end)) {
+            play(origin, SoundEvents.GLASS_BREAK, 0.76F, 0.86F);
+        }
+    }
+
+    private void updateBlizzard(TravelerEntity traveler, Vec3 origin, long now) {
+        CompoundTag state = traveler.blizzardState();
+        if (state.isEmpty() || state.getInt("Rounds") >= 6) {
+            return;
+        }
+        long next = state.getLong("Next");
+        if (next > 0 && cue("blizzardRound", now, next)) {
+            long castStart = state.getLong("CastStart");
+            double t = next - castStart;
+            play(point(state), SoundEvents.POWDER_SNOW_BREAK, 0.87F, (float) (0.64 + 0.12 * Math.sin(t)));
+        }
+    }
+
+    private static Vec3 frostAim(TravelerEntity traveler, CompoundTag state) {
+        Entity target = traveler.level().getEntity(state.getInt("Target"));
+        if (target instanceof net.minecraft.world.entity.LivingEntity living) {
+            return living.position().add(0.0, living.getBbHeight() * 0.55, 0.0);
+        }
+        var ends = state.getList("Ends", 6);
+        if (ends.size() >= 3) {
+            int mid = (ends.size() / 3 / 2) * 3;
+            return new Vec3(ends.getDouble(mid), ends.getDouble(mid + 1), ends.getDouble(mid + 2));
+        }
+        return traveler.position().add(traveler.getLookAngle().scale(10.0));
     }
 
     private void updatePrison(TravelerEntity traveler, Vec3 origin, long now) {

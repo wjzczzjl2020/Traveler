@@ -508,7 +508,6 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         if (!drafting() || profession() != Profession.CHEF) return null;
         if (settings().inputs().isEmpty()) return text("worksite.chef_input");
         if (settings().processors().isEmpty()) return text("worksite.chef_device");
-        if (settings().mealOutput() == null) return text("worksite.chef_output");
         if (storage() == null || workplace() == null || !chunks.contains(chunkAt(storage()))
                 || !chunks.contains(chunkAt(workplace())) || !farmChunksSelected()) return text("worksite.chef_chunks");
         return null;
@@ -604,7 +603,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         drawPanel(graphics, 368, 234, 160, 52);
         drawFitted(graphics, title, 20, 12, 410, INK);
         TravelerEntity traveler = menu.getTraveler();
-        renderIdentity(graphics, traveler);
+        renderIdentity(graphics, traveler, mouseX - leftPos, mouseY - topPos);
         renderPreview(graphics, traveler, mouseX - leftPos, mouseY - topPos);
         if (configuration) {
             renderConfiguration(graphics);
@@ -682,7 +681,9 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         if (lifeSettingsSite()) {
             for (BlockPos pos : settings().inputs()) drawMapMarker(graphics, pos, 0xFF99C6E8, 4);
             for (BlockPos pos : settings().processors()) drawMapMarker(graphics, pos, 0xFFCA9DE0, 5);
-            drawMapMarker(graphics, settings().mealOutput(), 0xFFFFE6A5, 6);
+            if (settings().mealOutput() != null && !settings().mealOutput().equals(storage())) {
+                drawMapMarker(graphics, settings().mealOutput(), 0xFFFFE6A5, 6);
+            }
         }
         if (minecraft.level != null && minecraft.level.dimension().location().equals(mapDimension())) {
             if (minecraft.player != null) {
@@ -893,7 +894,8 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
                     tooltip = Component.empty().append(tooltip).append("\n")
                             .append(Component.translatable("gui.traveler.worksite.registered_processor", position(pos)));
                 }
-                if (isChunk(settings().mealOutput(), cx, cz)) {
+                if (settings().mealOutput() != null && !settings().mealOutput().equals(storage())
+                        && isChunk(settings().mealOutput(), cx, cz)) {
                     tooltip = Component.empty().append(tooltip).append("\n")
                             .append(Component.translatable("gui.traveler.worksite.output_position", position(settings().mealOutput())));
                 }

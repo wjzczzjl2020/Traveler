@@ -35,6 +35,7 @@ Settle down
 - Ranger: A steady ranged specialist who controls the battlefield from a distance.
 - Berserker: A fearless dual-wielding attacker who trades caution for relentless pressure and sustains through the fight.
 - Necromancer: A lone commander who turns a growing undead host into an army of one.
+- Frost Mage: A ranged control and shatter-burst mage who slows and freezes enemies with frost, then shatters them for burst damage.
 
 Combat professions grow from level 1 to level 16 and become stronger along their chosen combat style. They fight automatically alongside you.
 
@@ -44,7 +45,7 @@ Combat professions grow from level 1 to level 16 and become stronger along their
 - Fisher: Fishes automatically.
 - Lumberjack: Fells whole trusted trees and replants saplings.
 - Rancher: Breeds and culls livestock, shears sheep, and collects eggs.
-- Chef: Cooks with furnaces and smokers, and supplies meals to hungry companions. With Farmer's Delight installed, chefs also use cooking pots and cutting boards.
+- Chef: Cooks with furnaces and smokers, and supplies meals to hungry companions. The cooking list can be searched by name, item ID, or Chinese pinyin. With Farmer's Delight installed, chefs also use cooking pots and cutting boards.
 
 Life profession companions only defend themselves. They do not join active combat and cannot be reassigned to another profession.
 
@@ -70,10 +71,12 @@ Sneak and left-click air to toggle all nearby companions between Follow and Leis
 ## Other features
 
 - Companion archive: view the location, status, and equipment of all recruited companions.
+- Companion biography: open it from the character screen to see days served, kill counts, and records of recruitment, first travels to other dimensions, first defeats, deaths, and revivals.
+- Companion renaming: use the Name button next to the name on the character screen. Names can be up to 32 English letters or 16 Chinese characters.
 - Revival: after a companion falls, consume a Totem of Undying to bring them back.
 - Cosmetic armor: dress companions in appearance gear without changing their stats.
 - Furniture: craftable tables and chairs so companions can sit and rest.
-- Mounts: bind horses, camels, donkeys, or mules and companions will ride and follow you. Only ranged/magic professions (Ranger, Necromancer) fight while mounted; melee professions dismount for combat.
+- Mounts: bind horses, camels, donkeys, or mules and companions will ride and follow you. Only ranged/magic professions (Ranger, Necromancer, Frost Mage) fight while mounted; melee professions dismount for combat.
 - Auto eating: injured companions eat from their supplies to heal.
 - Work safety: companions handle tool replacements, storage overflow, blocked paths, and chunk unloading without losing items.
 
@@ -84,7 +87,7 @@ Sneak and left-click air to toggle all nearby companions between Follow and Leis
 3. Put the mod jar into your mods folder.
 4. Java 21 is required.
 
-Single-player and dedicated servers are both supported. The downloaded file is named traveler-1.21.1-1.1.0.jar.
+Single-player and dedicated servers are both supported. The downloaded file is named traveler-1.21.1-1.2.0.jar.
 
 ## Optional compatibility
 
@@ -92,7 +95,7 @@ These mods are not required. Install them for extra features; the mod works norm
 
 - Curios: adds accessory slots for companions.
 - Waystones: companions follow you when you teleport with Waystones.
-- Farmer's Delight: adds compatible food, crops, storage containers, a cooking pot, and a cutting board for companions. Optional; the mod works normally without it.
+- Farmer's Delight: adds compatible food, crops, storage containers, a cooking pot, and a cutting board for companions.
 
 ## FAQ
 
@@ -114,4 +117,4 @@ Yes. All checks run on the server side, so it is safe for multiplayer servers.
 - Expand mod integrations so companions work with more modded food, farming, storage, and adventure systems.
 - Keep improving companion AI and everyday quality-of-life interactions.
 
-Traveler 1.1.0 - Minecraft 1.21.1 - NeoForge
+Traveler 1.2.0 - Minecraft 1.21.1 - NeoForge

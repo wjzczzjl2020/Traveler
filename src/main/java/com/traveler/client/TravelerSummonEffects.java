@@ -468,6 +468,7 @@ public final class TravelerSummonEffects {
                     || caster.isInvisible() || TravelerRenderer.isMenuPreview(caster)) continue;
             if (healed != null) drawn |= TravelerBloodRainEffects.render(caster, event, buffers, partial, client.options.particles().get());
             drawn |= TravelerShadowEffects.render(caster, event, buffers, partial);
+            drawn |= TravelerFrostEffects.render(caster, event, buffers, partial, client.options.particles().get());
             drawn |= TravelerPrisonEffects.render(caster, event, buffers, partial, client.options.particles().get());
             drawn |= TravelerReturnEffects.render(caster, event, buffers, partial, client.options.particles().get());
             drawn |= renderSiphon(caster, event, buffers, partial);
@@ -493,6 +494,7 @@ public final class TravelerSummonEffects {
         }
         if (drawn) {
             TravelerShadowEffects.endBatch(buffers);
+            TravelerFrostEffects.endBatch(buffers);
             buffers.endBatch(TravelerPrisonEffects.CURVED_BONE);
             buffers.endBatch(DROP);
             buffers.endBatch(WINGS);

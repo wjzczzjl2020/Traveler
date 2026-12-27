@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.pathfinder.Node;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.BlockHitResult;
@@ -213,13 +214,47 @@ public final class TravelerLeisure extends Goal {
         retryTicks = 0;
         repathTicks = 0;
         resetProgress();
-        if (traveler.getVehicle() instanceof ChairSeatEntity) {
-            traveler.stopRiding();
-        }
+        dismountChair();
         if (status == Status.GOING_TO_CHAIR) {
             traveler.getNavigation().stop();
         }
         status = Status.INTERRUPTED;
+    }
+
+    /** Steps off the chair onto a walkable neighbour so pathfinding to the bed does not start inside the chair block. */
+    private void dismountChair() {
+        if (!(traveler.getVehicle() instanceof ChairSeatEntity seat)) {
+            return;
+        }
+        BlockPos base = seat.getChairPos();
+        traveler.stopRiding();
+        if (traveler.level() instanceof ServerLevel level) {
+            placeBesideChair(level, base);
+        }
+    }
+
+    private void placeBesideChair(ServerLevel level, BlockPos base) {
+        BlockState state = level.getBlockState(base);
+        Direction facing = state.getBlock() instanceof HighbackChairBlock
+                ? state.getValue(HighbackChairBlock.FACING) : Direction.NORTH;
+        for (Direction dir : new Direction[] {facing, facing.getClockWise(), facing.getCounterClockWise(),
+                facing.getOpposite()}) {
+            BlockPos candidate = base.relative(dir);
+            Vec3 center = Vec3.atBottomCenterOf(candidate);
+            if (!traveler.getMovement().isWithinSleepBoundary(center)
+                    || !loadedArea(level, candidate, candidate.above())) {
+                continue;
+            }
+            if (!level.getBlockState(candidate).isAir() || !level.getBlockState(candidate.above()).isAir()
+                    || !TravelerRevival.isSafePosition(traveler, candidate)) {
+                continue;
+            }
+            traveler.setPos(center.x, center.y, center.z);
+            traveler.setDeltaMovement(Vec3.ZERO);
+            traveler.fallDistance = 0.0F;
+            traveler.getNavigation().stop();
+            return;
+        }
     }
 
     @Override
@@ -249,9 +284,7 @@ public final class TravelerLeisure extends Goal {
     @Override
     public void stop() {
         traveler.getNavigation().stop();
-        if (traveler.getVehicle() instanceof ChairSeatEntity) {
-            traveler.stopRiding();
-        }
+        dismountChair();
         repathTicks = 0;
     }
 

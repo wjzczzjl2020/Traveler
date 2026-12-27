@@ -445,7 +445,8 @@ public final class TravelerCombat extends Goal {
             double radius = TravelerConfig.TARGET_SEARCH_RADIUS.get();
             for (LivingEntity target : traveler.level().getEntitiesOfClass(LivingEntity.class,
                     traveler.getBoundingBox().inflate(radius), target -> traveler.distanceToSqr(target) <= radius * radius
-                            && isHostile(target) && isLegalTarget(target) && withinBoundary(target))) {
+                            && isHostile(target) && isLegalTarget(target) && withinBoundary(target)
+                            && !passiveEnderman(target))) {
                 candidates.put(target.getUUID(), target);
             }
         }
@@ -494,6 +495,12 @@ public final class TravelerCombat extends Goal {
             status = Status.FIGHTING;
             break;
         }
+    }
+
+    /** Endermen are not proactively targeted in the End dimension; retaliation still works through threats. */
+    private boolean passiveEnderman(LivingEntity target) {
+        return target.getType() == EntityType.ENDERMAN
+                && traveler.level().dimension().equals(net.minecraft.world.level.Level.END);
     }
 
     private int candidatePriority(LivingEntity target, long now) {
@@ -559,8 +566,7 @@ public final class TravelerCombat extends Goal {
     }
 
     public boolean usesRangedCombat() {
-        return traveler.getProgression().isRanger()
-                || traveler.getProgression().getProfession() == TravelerProgression.Profession.NECROMANCER;
+        return traveler.getProgression().isRanger() || traveler.mana().isMage();
     }
 
     public boolean canEngage(LivingEntity target) {
@@ -598,7 +604,8 @@ public final class TravelerCombat extends Goal {
         if (attackTicks > 0) {
             attackTicks--;
         }
-        if (traveler.isSkillCasting() && !traveler.shadow().charging() && !traveler.isRicochetCasting() && !traveler.isPiercingArrowCasting()
+        if (traveler.isSkillCasting() && !traveler.shadow().charging() && !traveler.frostBolt().charging()
+                && !traveler.isRicochetCasting() && !traveler.isPiercingArrowCasting()
                 && !traveler.isArrowRainCasting() && !traveler.isHunterShotCasting()
                 && !traveler.isSkystrikeCasting()) {
             traveler.getNavigation().stop();
@@ -694,7 +701,7 @@ public final class TravelerCombat extends Goal {
         if (!traveler.isAlive() || traveler.isNoAi() || traveler.isSleeping()
                 || traveler.isPassenger() && !TravelerMounts.isRiding(traveler)
                 || traveler.isLeashed() || traveler.isSkillCasting() || traveler.swinging
-                || traveler.getProgression().getProfession() == TravelerProgression.Profession.NECROMANCER
+                || traveler.mana().isMage()
                 || traveler.getProgression().isRanger() && TravelerRangedCombat.isRangedWeapon(traveler.getMainHandItem())
                 || traveler.getSkills().getShieldCooldownTicks() > 0
                 || meleeAttackReadyNow()

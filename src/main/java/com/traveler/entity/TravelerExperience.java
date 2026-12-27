@@ -270,6 +270,8 @@ public final class TravelerExperience {
             TravelerEntity traveler = participants.get(i);
             traveler.getProgression().awardCombatExperience(each + (rotatedIndex < remainder ? 1 : 0));
             traveler.getRangedCombat().recordEnemyDeath(killer != null && killer.equals(traveler.getUUID()));
+            traveler.getBiography().recordKill(level, victim, traveler, participants);
+            traveler.syncBiography();
         }
     }
 

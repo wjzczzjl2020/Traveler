@@ -6,6 +6,7 @@ import com.traveler.client.TravelerArmorBreakEffects;
 import com.traveler.client.TravelerGrandmasterEffects;
 import com.traveler.client.TravelerWarStompEffects;
 import com.traveler.client.TravelerEarthshatterEffects;
+import com.traveler.client.TravelerFrostMarks;
 import com.traveler.client.TravelerInventoryButton;
 import com.traveler.client.TravelerRicochetEffects;
 import com.traveler.client.TravelerRenderer;
@@ -62,6 +63,9 @@ public final class TravelerModClient {
         NeoForge.EVENT_BUS.addListener(TravelerArmorBreakEffects::onClientTick);
         NeoForge.EVENT_BUS.addListener(TravelerArmorBreakEffects::onLevelUnload);
         NeoForge.EVENT_BUS.addListener(TravelerArmorBreakEffects::renderLevel);
+        NeoForge.EVENT_BUS.addListener(TravelerFrostMarks::onClientTick);
+        NeoForge.EVENT_BUS.addListener(TravelerFrostMarks::onLevelUnload);
+        NeoForge.EVENT_BUS.addListener(TravelerFrostMarks::renderLevel);
         NeoForge.EVENT_BUS.addListener(CommandScepterClientEvents::onMouseScroll);
         NeoForge.EVENT_BUS.addListener(CommandScepterClientEvents::onInteractionKeyMapping);
         NeoForge.EVENT_BUS.addListener(TravelerInventoryButton::onScreenInit);

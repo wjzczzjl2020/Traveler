@@ -45,6 +45,11 @@ public record TravelerWorksiteSettings(@Nullable BlockPos ranchMin, @Nullable Bl
                 shearing, eggCollection, eggHatching, meals);
     }
 
+    public TravelerWorksiteSettings withMealOutput(@Nullable BlockPos output) {
+        return new TravelerWorksiteSettings(ranchMin, ranchMax, animals, inputs, processors, output,
+                shearing, eggCollection, eggHatching, cookedMeals);
+    }
+
     public static List<ResourceLocation> cookingChoices(TravelerEntity traveler) {
         var recipes = traveler.level().getRecipeManager();
         List<net.minecraft.world.item.ItemStack> results = new ArrayList<>();

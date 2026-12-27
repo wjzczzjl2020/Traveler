@@ -74,6 +74,11 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     private static final EntityDataAccessor<CompoundTag> RETURN_STATE = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> RAIN = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> SHADOW = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> FROST = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> FROST_SKILL = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> FROST_AURA = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> BIOGRAPHY = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private static final EntityDataAccessor<CompoundTag> BLIZZARD = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> SIPHON = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> SWARM = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
     private static final EntityDataAccessor<CompoundTag> SUMMON = SynchedEntityData.defineId(TravelerEntity.class, EntityDataSerializers.COMPOUND_TAG);
@@ -178,6 +183,9 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     private final TravelerMana mana = new TravelerMana(this);
     private final TravelerBloodRain rain = new TravelerBloodRain(this);
     private final TravelerShadowBolt shadow = new TravelerShadowBolt(this);
+    private final TravelerFrostBolt frostBolt = new TravelerFrostBolt(this);
+    private final TravelerFrostSkills frostSkills = new TravelerFrostSkills(this);
+    private final TravelerBiography biography = new TravelerBiography();
     private final TravelerSiphon siphon = new TravelerSiphon(this);
     private final TravelerSwarm swarm = new TravelerSwarm(this);
     private final TravelerDeadReturn deadReturn = new TravelerDeadReturn(this);
@@ -283,6 +291,11 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         builder.define(ARMS, Arms.CLASSIC.id());
         builder.define(RAIN, new CompoundTag());
         builder.define(SHADOW, new CompoundTag());
+        builder.define(FROST, new CompoundTag());
+        builder.define(FROST_SKILL, new CompoundTag());
+        builder.define(FROST_AURA, new CompoundTag());
+        builder.define(BIOGRAPHY, new CompoundTag());
+        builder.define(BLIZZARD, new CompoundTag());
         builder.define(SIPHON, new CompoundTag());
         builder.define(SWARM, new CompoundTag());
         builder.define(SUMMON, new CompoundTag());
@@ -404,8 +417,10 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         }
         data.put("Behavior", combat.save(movement.save()));
         data.put("Progression", progression.save());
-        if (mana.isCaster()) {
+        if (mana.isMage()) {
             data.put("Mana", mana.save());
+        }
+        if (mana.isNecromancer()) {
             data.put("Legion", legion.save());
         }
         data.put("Skills", skills.save());
@@ -414,6 +429,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         data.put("Work", work.save());
         data.put("Cosmetic", saveCosmetics());
         data.put("Mount", TravelerMounts.mirror(this));
+        data.put("Biography", biography.save());
         tag.put(DATA_KEY, data);
         TravelerRoster.recordSaved(this, tag);
     }
@@ -425,6 +441,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         endArrowRain();
         endHunterShot();
         endSkystrike();
+        frostSkills.clear();
         BlockPos loadedSleepingPos = getSleepingPos().orElse(null);
         clearSleepingPos();
         setPose(net.minecraft.world.entity.Pose.STANDING);
@@ -463,6 +480,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         sleep.load(savedData.getCompound("Sleep"));
         leisure.load(savedData.getCompound("Leisure"));
         work.load(savedData.getCompound("Work"));
+        biography.load(savedData.getCompound("Biography"));
         loadCosmetics(savedData.getCompound("Cosmetic"));
         if (!level().isClientSide) {
             if (savedVersion < 6 && getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() == 0.25) {
@@ -490,6 +508,8 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
                 setSleepingPos(loadedSleepingPos);
                 setPose(net.minecraft.world.entity.Pose.SLEEPING);
             }
+            biography.ensureRecruited(this);
+            syncBiography();
         }
     }
 
@@ -608,15 +628,21 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     @Override
     public void aiStep() {
         if (!level().isClientSide) {
-            if (isAlive() && mana.isCaster()) {
+            if (isAlive() && mana.isMage()) {
                 mana.tick();
-                legion.tick();
-                swarm.tick();
-                siphon.tick();
-                rain.tick();
-                prison.tick();
-                deadReturn.tick();
-                shadow.tick();
+                if (mana.isNecromancer()) {
+                    legion.tick();
+                    swarm.tick();
+                    siphon.tick();
+                    rain.tick();
+                    prison.tick();
+                    deadReturn.tick();
+                    shadow.tick();
+                }
+                if (progression.isFrostMage()) {
+                    frostSkills.tick();
+                    frostBolt.tick();
+                }
             }
             if (progression.isBerserker(1)) {
                 combat.captureHandEquipment();
@@ -649,6 +675,11 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
             }
             if (isRecruited() && combat.isPickupEnabled() && !isNoAi() && !isSleeping()) {
                 collectNearbyItems();
+            }
+            if (frostSkills.isSelfTombbing()) {
+                navigation.stop();
+                net.minecraft.world.phys.Vec3 motion = getDeltaMovement();
+                setDeltaMovement(0.0, motion.y, 0.0);
             }
         }
     }
@@ -1389,6 +1420,23 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     TravelerShadowBolt shadow() { return shadow; }
     void syncShadow(CompoundTag state) { entityData.set(SHADOW, state); }
     public CompoundTag shadowState() { return entityData.get(SHADOW); }
+    TravelerFrostBolt frostBolt() { return frostBolt; }
+    void syncFrost(CompoundTag state) { entityData.set(FROST, state); }
+    public CompoundTag frostState() { return entityData.get(FROST); }
+    TravelerFrostSkills frostSkills() { return frostSkills; }
+    void syncFrostSkill(CompoundTag state) { entityData.set(FROST_SKILL, state); }
+    public CompoundTag frostSkillState() { return entityData.get(FROST_SKILL); }
+    void syncFrostAura(CompoundTag state) { entityData.set(FROST_AURA, state); }
+    public CompoundTag frostAuraState() { return entityData.get(FROST_AURA); }
+    public TravelerBiography getBiography() { return biography; }
+    public CompoundTag biographyState() { return entityData.get(BIOGRAPHY); }
+    void syncBiography() {
+        if (!level().isClientSide) {
+            entityData.set(BIOGRAPHY, biography.save());
+        }
+    }
+    void syncBlizzard(CompoundTag state) { entityData.set(BLIZZARD, state); }
+    public CompoundTag blizzardState() { return entityData.get(BLIZZARD); }
     TravelerSiphon siphon() { return siphon; }
     public int getSiphonCooldown() { return siphon.cooldown(); }
     void syncSiphon(CompoundTag state) { entityData.set(SIPHON, state); }
@@ -1428,11 +1476,13 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     }
 
     public boolean isSkillCasting() {
-        return shadowState().getBoolean("Casting") || isOtherSkillCasting();
+        return shadowState().getBoolean("Casting") || frostState().getBoolean("Casting")
+                || frostSkillState().getBoolean("Casting") || isOtherSkillCasting();
     }
 
     boolean isOtherSkillCasting() {
         return returnState().getBoolean("Casting") || rainState().getBoolean("Casting") || prisonState().getBoolean("Casting")
+                || frostSkillState().getBoolean("Casting")
                 || siphonStart() >= 0 && siphonBreakTick() < 0 || swarmStart() >= 0 || isSummoning() || getBerserkerSkillId() != 0 || isWhirlwindCasting() || isBrutalStrikeCasting() || isArmorBreakCasting()
                 || isGrandmasterCasting() || isWarStompCasting() || isEarthshatterCasting()
                 || isRicochetCasting() || isAerialShotCasting() || isPiercingArrowCasting()
@@ -1684,6 +1734,8 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         if (!level().isClientSide) {
             rain.clear();
             shadow.clear();
+            frostBolt.clear();
+            frostSkills.clear();
             siphon.clear();
             swarm.clear();
             prison.clear();
@@ -1694,6 +1746,9 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
             if (navigation instanceof TravelerWorkNavigation workNavigation) workNavigation.releaseGates();
             getRangedCombat().resetTransientState();
             berserkerSkills.resetTransientState();
+            TravelerFrost.clearCaster(this);
+            TravelerFrost.clearTarget(this);
+            TravelerFrostFocus.clear(this);
         }
         sleep.onRemoved();
         super.onRemovedFromLevel();
@@ -1706,6 +1761,10 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
             return;
         }
         if (!level().isClientSide) {
+            if (level() instanceof ServerLevel serverLevel) {
+                biography.recordDeath(serverLevel, this, source, getTarget());
+                syncBiography();
+            }
             work.interrupt();
             com.traveler.worksite.TravelerWorksites.onDeath(this);
             if (movement.getMode() == TravelerMovement.Mode.WORK) {
@@ -1720,6 +1779,8 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         if (!level().isClientSide) {
             rain.clear();
             shadow.clear();
+            frostBolt.clear();
+            frostSkills.clear();
             siphon.clear();
             swarm.clear();
             prison.clear();
@@ -1727,6 +1788,9 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
             legion.withdraw();
             getRangedCombat().resetTransientState();
             berserkerSkills.onDeath();
+            TravelerFrost.clearCaster(this);
+            TravelerFrost.clearTarget(this);
+            TravelerFrostFocus.clear(this);
         }
         stopUsingItem();
         leisure.interrupt();
@@ -1820,6 +1884,8 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         entityData.set(OWNER, Optional.of(player.getUUID()));
         combat.recruit();
         movement.recruit();
+        biography.ensureRecruited(this);
+        syncBiography();
         TravelerRoster.recordAlive(this);
         var advancement = serverPlayer.server.getAdvancements()
                 .get(ResourceLocation.withDefaultNamespace("husbandry/tame_an_animal"));
@@ -2052,6 +2118,36 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         return entityData.get(NAME);
     }
 
+    /** Renames this companion on the server; keeps the character id, gender, skin and arms unchanged. */
+    public boolean rename(String name) {
+        if (level().isClientSide || identity == null || name == null) {
+            return false;
+        }
+        String clean = name.strip();
+        if (!isValidName(clean)) {
+            return false;
+        }
+        identity = new TravelerIdentity(identity.characterId(), clean, identity.gender(), identity.skinId(),
+                identity.skinTexture(), identity.arms());
+        entityData.set(NAME, clean);
+        return true;
+    }
+
+    /** Up to 32 Latin letters or 16 CJK characters: full-width characters count as two units. */
+    public static boolean isValidName(String name) {
+        if (name == null || name.isEmpty() || name.length() > MAX_NAME_LENGTH
+                || name.chars().anyMatch(Character::isISOControl)) {
+            return false;
+        }
+        int units = 0;
+        for (int i = 0; i < name.length(); i++) {
+            units += name.charAt(i) >= 0x2E80 ? 2 : 1;
+        }
+        return units <= MAX_NAME_LENGTH;
+    }
+
+    public static final int MAX_NAME_LENGTH = 32;
+
     public Gender getGender() {
         return Gender.fromId(entityData.get(GENDER));
     }
@@ -2080,6 +2176,14 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     @Nullable
     public UUID getOwnerUUID() {
         return entityData.get(OWNER).orElse(null);
+    }
+
+    /** Copies this companion's saved state onto a freshly created entity when following the owner across dimensions. */
+    public void restoreFrom(Entity other) {
+        CompoundTag tag = other.saveWithoutId(new CompoundTag());
+        tag.putUUID("UUID", other.getUUID());
+        load(tag);
+        setUUID(other.getUUID());
     }
 
     public CompoundTag createRevivalSnapshot() {

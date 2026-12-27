@@ -38,13 +38,17 @@ public final class TravelerNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("43");
+        PayloadRegistrar registrar = event.registrar("45");
         registrar.playToClient(ServantModel.TYPE, ServantModel.CODEC, (model, context) -> {
             if (FMLEnvironment.dist == Dist.CLIENT) context.enqueueWork(() -> com.traveler.client.ServantModels.receive(model));
         });
         registrar.playToServer(LegionRequest.TYPE, LegionRequest.CODEC, (request, context) -> context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof TravelerMenu menu
                     && menu.containerId == request.containerId()) menu.handleLegion(player, request);
+        }));
+        registrar.playToServer(RenameRequest.TYPE, RenameRequest.STREAM_CODEC, (request, context) -> context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player && player.containerMenu instanceof TravelerMenu menu
+                    && menu.containerId == request.containerId()) menu.handleRename(player, request);
         }));
         registrar.playToClient(LegionView.TYPE, LegionView.CODEC, (view, context) -> context.enqueueWork(() -> {
             if (context.player().containerMenu instanceof TravelerMenu menu && menu.containerId == view.containerId()
@@ -125,6 +129,11 @@ public final class TravelerNetwork {
         registrar.playToClient(ArmorBreakState.TYPE, ArmorBreakState.STREAM_CODEC, (payload, context) -> {
             if (FMLEnvironment.dist == Dist.CLIENT) {
                 context.enqueueWork(() -> TravelerClientNetwork.receiveArmorBreakState(payload));
+            }
+        });
+        registrar.playToClient(FrostState.TYPE, FrostState.STREAM_CODEC, (payload, context) -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                context.enqueueWork(() -> TravelerClientNetwork.receiveFrostState(payload));
             }
         });
         registrar.playToServer(RequestRoster.TYPE, RequestRoster.STREAM_CODEC, TravelerNetwork::handleRosterRequest);
@@ -553,6 +562,41 @@ public final class TravelerNetwork {
         }
     }
 
+    public static void sendFrostState(LivingEntity entity, UUID casterUuid, int layers, int frozenTicks,
+            int chillTicks, int echoTicks) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(entity,
+                new FrostState(entity.getId(), entity.getUUID(), casterUuid, layers, frozenTicks, chillTicks,
+                        echoTicks));
+    }
+
+    public static void sendFrostState(ServerPlayer player, LivingEntity entity, UUID casterUuid, int layers,
+            int frozenTicks, int chillTicks, int echoTicks) {
+        PacketDistributor.sendToPlayer(player,
+                new FrostState(entity.getId(), entity.getUUID(), casterUuid, layers, frozenTicks, chillTicks,
+                        echoTicks));
+    }
+
+    public record FrostState(int entityId, UUID entityUuid, UUID casterUuid, int layers, int frozenTicks,
+            int chillTicks, int echoTicks) implements CustomPacketPayload {
+        public static final Type<FrostState> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("traveler", "frost_state"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, FrostState> STREAM_CODEC = StreamCodec.of(
+                (buffer, payload) -> {
+                    buffer.writeVarInt(payload.entityId());
+                    buffer.writeUUID(payload.entityUuid());
+                    buffer.writeUUID(payload.casterUuid());
+                    buffer.writeVarInt(payload.layers());
+                    buffer.writeVarInt(payload.frozenTicks());
+                    buffer.writeVarInt(payload.chillTicks());
+                    buffer.writeVarInt(payload.echoTicks());
+                }, buffer -> new FrostState(buffer.readVarInt(), buffer.readUUID(), buffer.readUUID(),
+                        buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt(), buffer.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void requestMenuView(int containerId, int tab, boolean open, int page, boolean cosmetics) {
         PacketDistributor.sendToServer(new MenuView(containerId, tab, open, page, cosmetics));
     }
@@ -807,6 +851,16 @@ public final class TravelerNetwork {
             buf.writeUtf(request.name(), 20);
         }, buf -> new LegionRequest(buf.readVarInt(), buf.readUUID(), buf.readByte(), buf.readUUID(), buf.readByte(), buf.readUtf(20)));
         @Override public Type<LegionRequest> type() { return TYPE; }
+    }
+
+    public record RenameRequest(int containerId, UUID travelerUuid, String name) implements CustomPacketPayload {
+        public static final Type<RenameRequest> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("traveler", "rename_request"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, RenameRequest> STREAM_CODEC = StreamCodec.of((buf, request) -> {
+            buf.writeVarInt(request.containerId());
+            buf.writeUUID(request.travelerUuid());
+            buf.writeUtf(request.name(), 32);
+        }, buf -> new RenameRequest(buf.readVarInt(), buf.readUUID(), buf.readUtf(32)));
+        @Override public Type<RenameRequest> type() { return TYPE; }
     }
 
     public record LegionView(int containerId, UUID caster, net.minecraft.nbt.CompoundTag snapshot) implements CustomPacketPayload {

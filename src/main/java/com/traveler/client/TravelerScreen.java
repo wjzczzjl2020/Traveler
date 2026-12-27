@@ -6,6 +6,7 @@ import com.traveler.entity.TravelerCombat;
 import com.traveler.entity.TravelerEntity;
 import com.traveler.entity.TravelerMovement;
 import com.traveler.entity.NecromancerAbility;
+import com.traveler.entity.FrostMageAbility;
 import com.traveler.entity.TravelerProgression.BerserkerAbility;
 import com.traveler.entity.TravelerProgression.Profession;
 import com.traveler.entity.TravelerRoster;
@@ -74,8 +75,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private static final int ROSTER_VIEW_WIDTH = 194;
     private static final int ROSTER_VIEW_HEIGHT = 175;
     private static final NecromancerAbility[] NECROMANCER_ABILITIES = NecromancerAbility.values();
+    private static final FrostMageAbility[] FROST_MAGE_ABILITIES = FrostMageAbility.values();
     private static final Profession[] COMBAT_PROFESSIONS = {Profession.WARRIOR, Profession.RANGER, Profession.BERSERKER,
-            Profession.NECROMANCER};
+            Profession.NECROMANCER, Profession.FROST_MAGE};
     private static final Profession[] LIFE_PROFESSIONS = {Profession.FARMER, Profession.FISHER, Profession.LUMBERJACK,
             Profession.RANCHER, Profession.CHEF};
     private static final int PROFESSION_CARD_X = 158;
@@ -183,6 +185,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     @Override
     protected void init() {
         cancelProfessionChange();
+        renaming = false;
+        renameField = null;
+        biographyOpen = false;
         int actualWidth = minecraft.getWindow().getGuiScaledWidth();
         int actualHeight = minecraft.getWindow().getGuiScaledHeight();
         uiScale = Math.min(1.0F, Math.min((actualWidth - 8.0F) / imageWidth, (actualHeight - 8.0F) / imageHeight));
@@ -200,6 +205,12 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         addTabButton(60, "tab.skills", TAB_SKILLS);
         addTabButton(102, "tab.overview", TAB_ROSTER);
         addTabButton(144, "tab.worksite", 3);
+        biographyButton = addRenderableWidget(new ParchmentButton(leftPos + 51, topPos + 248, 60, 14,
+                text("biography.button"), button -> {
+                    if (menu.getTraveler() != null) {
+                        biographyOpen = true;
+                    }
+                }, false, null));
         String[] modes = {"hold", "patrol", "follow", "leisure", "work"};
         int[] modeCommands = {TravelerMenu.SET_HOLD, TravelerMenu.SET_PATROL, TravelerMenu.SET_FOLLOW,
                 TravelerMenu.SET_LEISURE, TravelerMenu.SET_WORK};
@@ -445,6 +456,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         TravelerNetwork.requestRevive(menu.containerId, rosterRequestId, entry.characterId());
     }
     private UUID dismissTarget;
+    private boolean renaming;
+    @Nullable private net.minecraft.client.gui.components.EditBox renameField;
+    private ParchmentButton biographyButton;
+    private boolean biographyOpen;
 
     private void confirmDismiss() {
         if (selectedTab == TAB_ROSTER) {
@@ -523,6 +538,8 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         boolean editable = companionPage ? withinEditRange(menu.getTraveler()) : rosterPage && canEditSelectedEntry(entry);
         curiosButton.visible = rolePage && menu.getCuriosLayout().available();
         curiosButton.active = editable;
+        biographyButton.visible = rolePage && menu.getTraveler() != null;
+        biographyButton.active = biographyButton.visible;
         curiosButton.selected = menu.isCuriosOpen();
         cosmeticButton.visible = rolePage;
         cosmeticButton.active = editable;
@@ -698,7 +715,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             for (ResourceLocation id : cookingChoices) {
                 Component name = BuiltInRegistries.ITEM.containsKey(id)
                         ? BuiltInRegistries.ITEM.get(id).getDescription() : Component.literal(id.toString());
-                if (name.getString().toLowerCase(Locale.ROOT).contains(query)
+                if (TravelerPinyin.matches(name.getString(), query)
                         || id.toString().toLowerCase(Locale.ROOT).contains(query)) {
                     filtered.add(id);
                 }
@@ -790,11 +807,11 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         kitchenCancelButton.visible = show && draft;
         kitchenCancelButton.active = edit && draft;
         kitchenAddInputButton.visible = kitchenAddEquipmentButton.visible = configure;
-        kitchenSelectOutputButton.visible = kitchenClearOutputButton.visible = configure;
+        // Chef storage container and meal box are merged; no separate meal box selection.
+        kitchenSelectOutputButton.visible = kitchenClearOutputButton.visible = false;
+        kitchenSelectOutputButton.active = kitchenClearOutputButton.active = false;
         kitchenAddInputButton.active = edit && configure && settings.inputs().size() < TravelerWorksiteSettings.MAX_INPUTS;
         kitchenAddEquipmentButton.active = edit && configure && settings.processors().size() < TravelerWorksiteSettings.MAX_PROCESSORS;
-        kitchenSelectOutputButton.active = edit && configure;
-        kitchenClearOutputButton.active = edit && configure && settings.mealOutput() != null;
         for (int i = 0; i < kitchenInputRemove.length; i++) {
             kitchenInputRemove[i].visible = configure && i < settings.inputs().size();
             kitchenInputRemove[i].active = edit && configure;
@@ -919,7 +936,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         button.selected = enabled;
         button.active = editable;
         button.setMessage(Component.translatable("gui.traveler.toggle", text("combat." + key), state));
-        button.explanation = Component.translatable("gui.traveler.toggle.hint", text("combat." + key + ".hint"), state);
+        button.explanation = text("combat." + key + ".hint");
     }
 
     @Override
@@ -949,6 +966,18 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             graphics.pose().pushPose();
             graphics.pose().translate(leftPos, topPos, 500.0F);
             renderDismissConfirmation(graphics, logicalMouseX, logicalMouseY);
+            graphics.pose().popPose();
+        }
+        if (renaming) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(leftPos, topPos, 500.0F);
+            renderRenamePopup(graphics, logicalMouseX, logicalMouseY);
+            graphics.pose().popPose();
+        }
+        if (biographyOpen) {
+            graphics.pose().pushPose();
+            graphics.pose().translate(leftPos, topPos, 500.0F);
+            renderBiography(graphics, logicalMouseX, logicalMouseY);
             graphics.pose().popPose();
         }
         graphics.pose().popPose();
@@ -1044,11 +1073,12 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             renderTraveler(graphics, traveler, mouseX - leftPos, mouseY - topPos);
         }
         drawFitted(graphics, title, 20, 12, 410, INK);
-        renderIdentity(graphics, traveler);
+        renderIdentity(graphics, traveler, mouseX - leftPos, mouseY - topPos);
         drawFitted(graphics, text("equipment"), 24, 88, 112, INK);
         renderEquipmentLabels(graphics);
-        drawCentered(graphics, text(traveler == null ? "unavailable" : "preview"), 81, 245, 68, MUTED);
-        graphics.drawWordWrap(font, text("equipment.hint"), 24, 260, 112, MUTED);
+        if (traveler == null) {
+            drawCentered(graphics, text("unavailable"), 81, 245, 68, MUTED);
+        }
         drawFitted(graphics, text("supplies"), 158, 88, 112, INK);
         drawRight(graphics, text("supplies.capacity"), 354, 90, 80, MUTED);
         drawCentered(graphics, text("supplies.grid"), 170, 122, 28, MUTED);
@@ -1089,7 +1119,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         }
         drawFitted(graphics, title, 20, 12, 410, INK);
         if (entry == null) {
-            renderIdentity(graphics, traveler);
+            renderIdentity(graphics, traveler, mouseX - leftPos, mouseY - topPos);
         } else {
             renderRosterIdentity(graphics, entry);
         }
@@ -1392,12 +1422,16 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                     skillKind(i), skillUnlockLevel(i)), 184, y + 13, 164, MUTED);
             drawFitted(graphics, menu.getProfession() == Profession.NECROMANCER
                     ? necromancerSummary(NECROMANCER_ABILITIES[i])
+                    : menu.getProfession() == Profession.FROST_MAGE
+                    ? frostMageSummary(FROST_MAGE_ABILITIES[i])
                     : menu.getProfession() == Profession.BERSERKER
                     ? text("skills.berserker." + BERSERKER_ABILITIES[i].id() + ".summary")
                     : text(ranger && i == 1 && menu.getProfessionLevel() >= 11
                             ? "skills.ranger.string_awakening.replaced" : "skills.effect." + (ranger ? "ranger." : "") + i),
                     184, y + 23, 164, MUTED);
-            drawFitted(graphics, skillStatusText(i), 184, y + 32, 164, MUTED);
+            if (!isPassiveSkill(i)) {
+                drawFitted(graphics, skillStatusText(i), 184, y + 32, 164, MUTED);
+            }
         }
         if (count > SKILL_VISIBLE_ROWS) {
             int trackHeight = SKILL_VISIBLE_ROWS * SKILL_ROW_STEP - 2;
@@ -1425,7 +1459,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             drawRounded(graphics, 517, thumbY, 3, thumbHeight, BORDER);
             drawFitted(graphics, text("skills.detail_scroll"), 376, 244, 144, MUTED);
         }
-        drawFitted(graphics, skillStatusText(selectedSkill), 376, 259, 144, MUTED);
+        if (!isPassiveSkill(selectedSkill)) {
+            drawFitted(graphics, skillStatusText(selectedSkill), 376, 259, 144, MUTED);
+        }
         if (ranger && selectedSkill == 4 && menu.getAerialMeleeImmunityTicks() > 0) {
             drawFitted(graphics, Component.translatable("gui.traveler.skills.ranger.aerial_shot.immunity",
                     decimal(menu.getAerialMeleeImmunityTicks() / 20.0F)), 376, 272, 144, MUTED);
@@ -1518,7 +1554,8 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         }
         drawFitted(graphics, text("chef.output"), 376, 109, 144, INK);
         drawRounded(graphics, 376, 126, 144, 20, 0x55BEA47A);
-        BlockPos output = settings.mealOutput();
+        BlockPos output = kitchenState != null && kitchenState.storage() != null
+                ? kitchenState.storage() : settings.mealOutput();
         drawFitted(graphics, output == null ? text("chef.not_set")
                 : Component.literal(output.getX() + ", " + output.getY() + ", " + output.getZ()),
                 381, 132, 134, MUTED);
@@ -1626,6 +1663,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             case RANGER -> Items.BOW;
             case BERSERKER -> Items.NETHERITE_AXE;
             case NECROMANCER -> Items.WITHER_SKELETON_SKULL;
+            case FROST_MAGE -> Items.PACKED_ICE;
             case FARMER -> Items.WHEAT;
             case FISHER -> Items.FISHING_ROD;
             case LUMBERJACK -> Items.IRON_AXE;
@@ -1730,6 +1768,12 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         if (pendingProfession != null && !canChangeProfession()) {
             cancelProfessionChange();
         }
+        if (renaming && (selectedTab != TAB_ROLE || menu.isRosterOnly() || menu.getTraveler() == null)) {
+            closeRename();
+        }
+        if (biographyOpen && (selectedTab != TAB_ROLE || menu.isRosterOnly() || menu.getTraveler() == null)) {
+            biographyOpen = false;
+        }
     }
 
     private void confirmProfessionChange() {
@@ -1747,6 +1791,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             case RANGER -> TravelerMenu.CHANGE_TO_RANGER;
             case BERSERKER -> TravelerMenu.CHANGE_TO_BERSERKER;
             case NECROMANCER -> TravelerMenu.CHANGE_TO_NECROMANCER;
+            case FROST_MAGE -> TravelerMenu.CHANGE_TO_FROST_MAGE;
             case FARMER -> TravelerMenu.CHANGE_TO_FARMER;
             case FISHER -> TravelerMenu.CHANGE_TO_FISHER;
             case LUMBERJACK -> TravelerMenu.CHANGE_TO_LUMBERJACK;
@@ -1772,6 +1817,14 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             int count = 0;
             while (count < NECROMANCER_ABILITIES.length
                     && menu.getProfessionLevel() >= NECROMANCER_ABILITIES[count].unlockLevel()) {
+                count++;
+            }
+            return count;
+        }
+        if (profession == Profession.FROST_MAGE) {
+            int count = 0;
+            while (count < FROST_MAGE_ABILITIES.length
+                    && menu.getProfessionLevel() >= FROST_MAGE_ABILITIES[count].unlockLevel()) {
                 count++;
             }
             return count;
@@ -1803,7 +1856,22 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 case ULTIMATE -> "skills.necromancer.ultimate";
             });
         }
+        if (menu.getProfession() == Profession.FROST_MAGE) {
+            return text(switch (FROST_MAGE_ABILITIES[skill].kind()) {
+                case PASSIVE -> "skills.passive";
+                case ACTIVE -> "skills.active";
+                case ULTIMATE -> "skills.frost_mage.ultimate";
+            });
+        }
         return text(isActiveSkill(skill) ? "skills.active" : "skills.passive");
+    }
+
+    private Component frostMageSummary(FrostMageAbility ability) {
+        if (ability.kind() == FrostMageAbility.Kind.PASSIVE) {
+            return text("skills.frost_mage." + ability.id() + ".summary");
+        }
+        return Component.translatable("gui.traveler.skills.frost_mage.cost",
+                ability.manaCost(), ability.cooldownSeconds());
     }
 
     private Component necromancerSummary(NecromancerAbility ability) {
@@ -1817,8 +1885,22 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
 
     private int skillUnlockLevel(int skill) {
         if (menu.getProfession() == Profession.NECROMANCER) return NECROMANCER_ABILITIES[skill].unlockLevel();
+        if (menu.getProfession() == Profession.FROST_MAGE) return FROST_MAGE_ABILITIES[skill].unlockLevel();
         return menu.getProfession() == Profession.BERSERKER ? BERSERKER_ABILITIES[skill].unlockLevel()
                 : (menu.getProfession() == Profession.RANGER ? RANGER_SKILL_UNLOCK_LEVELS : SKILL_UNLOCK_LEVELS)[skill];
+    }
+
+    private boolean isPassiveSkill(int skill) {
+        if (menu.getProfession() == Profession.NECROMANCER) {
+            return NECROMANCER_ABILITIES[skill].kind() == NecromancerAbility.Kind.PASSIVE;
+        }
+        if (menu.getProfession() == Profession.FROST_MAGE) {
+            return FROST_MAGE_ABILITIES[skill].kind() == FrostMageAbility.Kind.PASSIVE;
+        }
+        if (menu.getProfession() == Profession.BERSERKER) {
+            return !BERSERKER_ABILITIES[skill].isActive();
+        }
+        return !isActiveSkill(skill);
     }
 
     private boolean isActiveSkill(int skill) {
@@ -1852,6 +1934,28 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 case SEPSIS -> Items.POISONOUS_POTATO;
                 case NETHER_COMMANDER -> Items.WITHER_SKELETON_SKULL;
                 case RETURN_OF_THE_DEAD -> Items.TOTEM_OF_UNDYING;
+            });
+        }
+        if (menu.getProfession() == Profession.FROST_MAGE) {
+            return new ItemStack(switch (FROST_MAGE_ABILITIES[skill]) {
+                case FROST_MARK -> Items.SNOWBALL;
+                case ICE_CONE -> Items.PRISMARINE_SHARD;
+                case CHILL_SPREAD -> Items.POWDER_SNOW_BUCKET;
+                case ICE_CRYSTAL_ECHO -> Items.AMETHYST_SHARD;
+                case FROST_MASTERY -> Items.PACKED_ICE;
+                case FROST_TOMB -> Items.BLUE_ICE;
+                case CHILL_PENETRATION -> Items.POINTED_DRIPSTONE;
+                case SHATTER_AFTERMATH -> Items.GLASS;
+                case ICE_LANCE -> Items.PRISMARINE_CRYSTALS;
+                case FROST_FOCUS -> Items.AMETHYST_CLUSTER;
+                case FROST_CORE -> Items.HEART_OF_THE_SEA;
+                case BLIZZARD -> Items.POWDER_SNOW_BUCKET;
+                case DEEP_CHILL -> Items.BLUE_ICE;
+                case ICE_SPIKES -> Items.POINTED_DRIPSTONE;
+                case FREEZE_CONDUCTION -> Items.LIGHTNING_ROD;
+                case PERMAFROST_FIELD -> Items.ICE;
+                case ETERNAL_FROST_ECHO -> Items.ECHO_SHARD;
+                case GLACIER_SHATTER -> Items.DIAMOND_BLOCK;
             });
         }
         if (menu.getProfession() == Profession.BERSERKER) {
@@ -1924,6 +2028,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         if (menu.getProfession() == Profession.NECROMANCER) {
             return text("skills.necromancer." + NECROMANCER_ABILITIES[skill].id() + ".title");
         }
+        if (menu.getProfession() == Profession.FROST_MAGE) {
+            return text("skills.frost_mage." + FROST_MAGE_ABILITIES[skill].id() + ".title");
+        }
         if (menu.getProfession() == Profession.BERSERKER) {
             return text("skills.berserker." + BERSERKER_ABILITIES[skill].id() + ".title");
         }
@@ -1978,6 +2085,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private Component skillDescription(int skill) {
         if (menu.getProfession() == Profession.NECROMANCER) {
             return text("skills.necromancer." + NECROMANCER_ABILITIES[skill].id() + ".hint");
+        }
+        if (menu.getProfession() == Profession.FROST_MAGE) {
+            return text("skills.frost_mage." + FROST_MAGE_ABILITIES[skill].id() + ".hint");
         }
         if (menu.getProfession() == Profession.BERSERKER) {
             return text("skills.berserker." + BERSERKER_ABILITIES[skill].id() + ".hint");
@@ -2300,19 +2410,263 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 pos.getX(), pos.getY(), pos.getZ());
     }
 
-    protected void renderIdentity(GuiGraphics graphics, @Nullable TravelerEntity traveler) {
-        Component name = traveler == null ? Component.translatable("entity.traveler.traveler") : traveler.getDisplayName();
-        if (traveler != null) {
-            Component gender = text("gender." + traveler.getGender().id());
-            int genderWidth = Math.min(40, font.width(gender));
-            int nameWidth = 164 - genderWidth - 6;
-            drawFitted(graphics, name, 24, 50, nameWidth, INK);
-            drawFitted(graphics, gender, 24 + Math.min(nameWidth, font.width(name)) + 6, 50, genderWidth, MUTED);
-        } else {
-            drawFitted(graphics, name, 24, 50, 164, INK);
+    private int renameButtonWidth() {
+        return Math.max(18, font.width(text("rename.short")) + 6);
+    }
+
+    private int renameNameWidth() {
+        return 164 - renameButtonWidth() - 4;
+    }
+
+    private int renameButtonX(Component name) {
+        return 24 + Math.min(renameNameWidth(), font.width(name)) + 4;
+    }
+
+    private void openRename(TravelerEntity traveler) {
+        if (traveler == null || minecraft.player == null || !withinEditRange(traveler)
+                || !traveler.canManage(minecraft.player)) {
+            showScreenMessage(text("behavior.too_far"));
+            return;
         }
-        drawFitted(graphics, professionText(), 24, 63, 164, MUTED);
-        boolean showMana = menu.getProfession() == Profession.NECROMANCER;
+        renaming = true;
+        renameField = new net.minecraft.client.gui.components.EditBox(font, 140, 148, 264, 10, text("rename.field"));
+        renameField.setBordered(false);
+        renameField.setTextColor(INK);
+        renameField.setTextShadow(false);
+        renameField.setMaxLength(com.traveler.entity.TravelerEntity.MAX_NAME_LENGTH);
+        renameField.setValue(traveler.getTravelerName());
+        renameField.setFocused(true);
+        setFocused(renameField);
+        setDragging(false);
+    }
+
+    private void closeRename() {
+        renaming = false;
+        if (renameField != null) {
+            renameField.setFocused(false);
+        }
+        renameField = null;
+        setFocused(null);
+    }
+
+    private void confirmRename() {
+        TravelerEntity traveler = menu.getTraveler();
+        String name = renameField == null ? "" : renameField.getValue().trim();
+        if (minecraft != null) {
+            minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        }
+        closeRename();
+        if (traveler == null || minecraft.player == null || !withinEditRange(traveler)
+                || !traveler.canManage(minecraft.player)) {
+            showScreenMessage(text("behavior.too_far"));
+            return;
+        }
+        if (name.isEmpty()) {
+            showScreenMessage(text("rename.empty"));
+            return;
+        }
+        if (!com.traveler.entity.TravelerEntity.isValidName(name)) {
+            showScreenMessage(text("rename.too_long"));
+            return;
+        }
+        if (!name.equals(traveler.getTravelerName())) {
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new TravelerNetwork.RenameRequest(
+                    menu.containerId, traveler.getUUID(), name));
+        }
+    }
+
+    private void renderRenamePopup(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.fill(0, 0, imageWidth, imageHeight, 0x99000000);
+        drawPanel(graphics, 126, 108, 292, 101);
+        drawCentered(graphics, text("rename.title"), 272, 118, 274, INK);
+        drawFitted(graphics, text("rename.hint"), 138, 132, 268, MUTED);
+        drawRounded(graphics, 137, 146, 270, 14,
+                renameField != null && renameField.isFocused() ? 0xFFF2DFAC : 0xFFE6D4B0);
+        if (renameField != null) {
+            renameField.render(graphics, -1, -1, 0);
+        }
+        int localMouseX = mouseX - leftPos;
+        int localMouseY = mouseY - topPos;
+        drawProfessionButton(graphics, PROFESSION_CONFIRM_X, text("rename.accept"),
+                inside(localMouseX, localMouseY, PROFESSION_CONFIRM_X, PROFESSION_BUTTON_Y, 76, 17));
+        drawProfessionButton(graphics, PROFESSION_CANCEL_X, text("rename.cancel"),
+                inside(localMouseX, localMouseY, PROFESSION_CANCEL_X, PROFESSION_BUTTON_Y, 76, 17));
+    }
+
+    private Component biographyEntityName(String id) {
+        ResourceLocation key = ResourceLocation.tryParse(id);
+        if (key != null) {
+            var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(key);
+            if (type.isPresent()) {
+                return type.get().getDescription();
+            }
+        }
+        return Component.literal(id);
+    }
+
+    private Component biographyDimensionName(String id) {
+        ResourceLocation key = ResourceLocation.tryParse(id);
+        return key == null ? Component.literal(id) : Component.translatable(key.toLanguageKey("dimension"));
+    }
+
+    private Component biographyJoinNames(List<String> names) {
+        if (names.size() == 1) {
+            return Component.literal(names.get(0));
+        }
+        var result = Component.literal(names.get(0));
+        for (int i = 1; i < names.size(); i++) {
+            result = result.append(i == names.size() - 1 ? text("biography.and") : text("biography.separator"))
+                    .append(names.get(i));
+        }
+        return result;
+    }
+
+    private Component biographyEvent(net.minecraft.nbt.CompoundTag event) {
+        long day = event.getLong("Day") + 1;
+        String type = event.getString("Type");
+        String a = event.getString("A");
+        String b = event.getString("B");
+        String c = event.getString("C");
+        String d = event.getString("D");
+        switch (type) {
+            case com.traveler.entity.TravelerBiography.EVENT_RECRUIT -> {
+                Component player = a.isEmpty() ? text("biography.unknown_player") : Component.literal(a);
+                return Component.translatable("gui.traveler.biography.event.recruit", day, Component.literal(b), player);
+            }
+            case com.traveler.entity.TravelerBiography.EVENT_DIMENSION -> {
+                Component player = a.isEmpty() ? text("biography.unknown_player") : Component.literal(a);
+                return Component.translatable("gui.traveler.biography.event.dimension", day, Component.literal(b),
+                        player, biographyDimensionName(c));
+            }
+            case com.traveler.entity.TravelerBiography.EVENT_ELITE, com.traveler.entity.TravelerBiography.EVENT_BOSS -> {
+                Component self = Component.literal(a);
+                Component victim = biographyEntityName(c);
+                List<String> others = b.isEmpty() ? List.of() : List.of(b.split("\n"));
+                boolean boss = type.equals(com.traveler.entity.TravelerBiography.EVENT_BOSS);
+                if (others.isEmpty()) {
+                    return Component.translatable(boss ? "gui.traveler.biography.event.boss.solo"
+                            : "gui.traveler.biography.event.elite.solo", day, self, victim);
+                }
+                return Component.translatable(boss ? "gui.traveler.biography.event.boss"
+                        : "gui.traveler.biography.event.elite", day, self, biographyJoinNames(others), victim);
+            }
+            case com.traveler.entity.TravelerBiography.EVENT_DEATH -> {
+                Component message = null;
+                if (!b.isEmpty() && minecraft != null && minecraft.level != null) {
+                    try {
+                        message = Component.Serializer.fromJson(b, minecraft.level.registryAccess());
+                    } catch (Exception ignored) {
+                    }
+                }
+                if (message == null) {
+                    Component enemy = !c.isEmpty() ? biographyEntityName(c)
+                            : !d.isEmpty() ? Component.literal(d) : text("biography.unknown_enemy");
+                    message = Component.translatable("gui.traveler.biography.death.default",
+                            Component.literal(a), enemy);
+                }
+                return Component.translatable("gui.traveler.biography.event.dated", day, message);
+            }
+            case com.traveler.entity.TravelerBiography.EVENT_REVIVAL -> {
+                Component reviver = b.isEmpty() ? text("biography.unknown_player") : Component.literal(b);
+                return Component.translatable("gui.traveler.biography.event.revival", day, Component.literal(a),
+                        reviver);
+            }
+            default -> {
+                return Component.empty();
+            }
+        }
+    }
+
+    private void renderBiography(GuiGraphics graphics, int mouseX, int mouseY) {
+        graphics.blit(BACKGROUND, 0, 0, TravelerMenuLayout.WIDTH, imageHeight, 0.0F, 0.0F, 2048, 1152, 2048, 1152);
+        if (imageWidth > TravelerMenuLayout.WIDTH) {
+            graphics.fill(TravelerMenuLayout.WIDTH, 0, imageWidth, imageHeight, 0xEAF4E5C8);
+        }
+        drawPanel(graphics, 16, 44, 512, 32);
+        drawPanel(graphics, 16, 82, 128, 204);
+        drawPanel(graphics, 150, 82, 378, 204);
+        drawFitted(graphics, text("biography.title"), 20, 12, 410, INK);
+        TravelerEntity traveler = menu.getTraveler();
+        net.minecraft.nbt.CompoundTag bio = traveler == null ? new net.minecraft.nbt.CompoundTag() : traveler.biographyState();
+        long currentDay = traveler == null ? 0L : Math.max(0L, traveler.level().getDayTime() / 24000L);
+        long recruitDay = bio.contains("RecruitDay") ? bio.getLong("RecruitDay") : -1L;
+        long served = recruitDay >= 0 ? Math.max(0L, currentDay - recruitDay) : 0L;
+        int leftX = 24;
+        int leftWidth = 112;
+        int y = 90;
+        drawFitted(graphics, text("biography.left"), leftX, y, leftWidth, INK);
+        y += 15;
+        drawFitted(graphics, Component.translatable("gui.traveler.biography.days", served), leftX, y, leftWidth, MUTED);
+        y += 14;
+        Component gender = traveler == null ? text("unavailable") : text("gender." + traveler.getGender().id());
+        drawFitted(graphics, Component.translatable("gui.traveler.biography.gender", gender), leftX, y, leftWidth, MUTED);
+        y += 14;
+        drawFitted(graphics, Component.translatable("gui.traveler.biography.race", text("biography.race.human")),
+                leftX, y, leftWidth, MUTED);
+        y += 18;
+        drawFitted(graphics, text("biography.kills"), leftX, y, leftWidth, INK);
+        y += 14;
+        drawFitted(graphics, Component.translatable("gui.traveler.biography.kills.normal", bio.getInt("NormalKills")),
+                leftX, y, leftWidth, MUTED);
+        y += 13;
+        drawFitted(graphics, Component.translatable("gui.traveler.biography.kills.elite", bio.getInt("EliteKills")),
+                leftX, y, leftWidth, MUTED);
+        y += 13;
+        drawFitted(graphics, Component.translatable("gui.traveler.biography.kills.boss", bio.getInt("BossKills")),
+                leftX, y, leftWidth, MUTED);
+        int rightX = 158;
+        int rightWidth = 362;
+        int ry = 90;
+        drawFitted(graphics, text("biography.right"), rightX, ry, rightWidth, INK);
+        ry += 16;
+        net.minecraft.nbt.ListTag events = bio.getList("Events", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        int bottomLimit = 278;
+        boolean drewAny = false;
+        for (int index = 0; index < events.size() && ry <= bottomLimit; index++) {
+            Component line = biographyEvent(events.getCompound(index));
+            if (line.getString().isEmpty()) {
+                continue;
+            }
+            for (var wrapped : font.split(line, rightWidth)) {
+                if (ry > bottomLimit) {
+                    break;
+                }
+                graphics.drawString(font, wrapped, rightX, ry, MUTED, false);
+                ry += 10;
+                drewAny = true;
+            }
+            ry += 2;
+        }
+        if (!drewAny) {
+            drawFitted(graphics, text("biography.right.empty"), rightX, ry, rightWidth, MUTED);
+        }
+        int closeX = 480;
+        int closeY = 27;
+        int closeWidth = 48;
+        int closeHeight = 13;
+        boolean hovered = inside(mouseX - leftPos, mouseY - topPos, closeX, closeY, closeWidth, closeHeight);
+        drawRounded(graphics, closeX, closeY, closeWidth, closeHeight, BORDER);
+        drawRounded(graphics, closeX + 1, closeY + 1, closeWidth - 2, closeHeight - 2,
+                hovered ? 0xFFE8CF9E : 0xFFE0CAA2);
+        drawCentered(graphics, text("close"), closeX + closeWidth / 2, closeY + 2, closeWidth - 4, INK);
+    }
+
+    protected void renderIdentity(GuiGraphics graphics, @Nullable TravelerEntity traveler, int mouseX, int mouseY) {
+        Component name = traveler == null ? Component.translatable("entity.traveler.traveler") : traveler.getDisplayName();
+        boolean showRename = traveler != null && selectedTab == TAB_ROLE && !menu.isRosterOnly();
+        int nameWidth = showRename ? renameNameWidth() : 164;
+        drawFitted(graphics, name, 24, 50, nameWidth, INK);
+        if (showRename) {
+            int buttonX = renameButtonX(name);
+            int buttonWidth = renameButtonWidth();
+            boolean hovered = inside(mouseX, mouseY, buttonX, 49, buttonWidth, 11);
+            drawRounded(graphics, buttonX, 49, buttonWidth, 11, BORDER);
+            drawRounded(graphics, buttonX + 1, 50, buttonWidth - 2, 9, hovered ? 0xFFE8CF9E : 0xFFE0CAA2);
+            drawCentered(graphics, text("rename.short"), buttonX + buttonWidth / 2, 51, buttonWidth - 4, INK);
+        }
+        boolean showMana = menu.getProfession() == Profession.NECROMANCER
+                || menu.getProfession() == Profession.FROST_MAGE;
         float health = traveler == null ? 0 : traveler.getHealth();
         float maxHealth = traveler == null ? 0 : traveler.getMaxHealth();
         renderResourceBar(graphics, showMana ? 46 : 53, health, maxHealth, false, traveler == null
@@ -2346,6 +2700,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     }
 
     private Component skillStatusText(int skill) {
+        if (menu.getProfession() == Profession.FROST_MAGE) {
+            FrostMageAbility ability = FROST_MAGE_ABILITIES[skill];
+            return text(ability.implemented() ? "skills.frost_mage.auto_ready" : "skills.frost_mage.pending");
+        }
         if (menu.getProfession() == Profession.NECROMANCER) {
             NecromancerAbility ability = NECROMANCER_ABILITIES[skill];
             if (!ability.implemented()) {
@@ -2668,7 +3026,8 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
 
     @Override
     protected void renderTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
-        if (pendingProfession != null || dismissTarget != null || !menu.getCarried().isEmpty()) {
+        if (pendingProfession != null || dismissTarget != null || renaming || biographyOpen
+                || !menu.getCarried().isEmpty()) {
             return;
         }
         Component tooltip = getScreenTooltip(mouseX, mouseY);
@@ -2698,6 +3057,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
 
     @Nullable
     protected Component getScreenTooltip(int mouseX, int mouseY) {
+        if (renaming || biographyOpen) {
+            return null;
+        }
         int renderToggle = curioToggleAt(mouseX, mouseY);
         if (renderToggle >= 0) {
             return text(menu.getCuriosLayout().entries().get(renderToggle).render() ? "curios.render.on" : "curios.render.off");
@@ -2763,43 +3125,12 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         }
         int x = mouseX - leftPos;
         int y = mouseY - topPos;
-        if (selectedTab == TAB_SKILLS && menu.getProfession() == Profession.NONE) {
-            Profession hovered = professionAt(x, y, COMBAT_PROFESSIONS, COMBAT_CARD_Y);
-            if (hovered == Profession.BERSERKER || hovered == Profession.NECROMANCER) {
-                return text("profession." + hovered.id() + ".hint");
-            }
-        }
-        if (entry == null && menu.getProfession() == Profession.NECROMANCER && inside(x, y, 198, 46, 322, 29)) {
-            return text("skills.necromancer.growth");
-        }
-        if (menu.getProfession() == Profession.BERSERKER && inside(x, y, 376, 50, 144, 24)) {
-            return text("skills.berserker.growth");
-        }
         if (rolePage || entry != null) {
             if (inside(x, y, 376, 169, 108, 14)) {
                 return editable ? text("patrol_radius.hint") : text("behavior.too_far");
             }
             if (inside(x, y, 376, 184, 108, 14)) {
                 return editable ? text("follow_distance.hint") : text("behavior.too_far");
-            }
-            if (inside(x, y, 368, 234, 160, 35)) {
-                Component binding = entry == null ? bedText() : rosterBedText(entry);
-                Component chair = entry == null ? chairText() : rosterChairText(entry);
-                if (entry != null && entry.bed() != null) {
-                    binding = Component.translatable("gui.traveler.bed.location", entry.bed().dimension().location().toString(),
-                            entry.bed().pos().getX(), entry.bed().pos().getY(), entry.bed().pos().getZ());
-                }
-                if (entry != null && entry.chair() != null) {
-                    chair = Component.translatable("gui.traveler.chair.location", entry.chair().dimension().location().toString(),
-                            entry.chair().pos().getX(), entry.chair().pos().getY(), entry.chair().pos().getZ());
-                }
-                return Component.empty().append(binding).append("\n").append(chair)
-                        .append("\n").append(text("bed.hint")).append("\n").append(text("chair.hint"));
-            }
-            if (inside(x, y, 368, 274, 160, 12)) {
-                Component mount = entry == null ? mountText(menu.getTraveler())
-                        : entry.mount() == null ? text("mount.none") : entry.mount();
-                return Component.empty().append(mount).append("\n").append(text("mount.hint"));
             }
         }
         if (!rolePage) {
@@ -2824,6 +3155,16 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         updateProfessionState();
         double logicalX = mouseX / uiScale;
         double logicalY = mouseY / uiScale;
+        if (biographyOpen) {
+            if (button == 0 && inside(logicalX - leftPos, logicalY - topPos, 480, 27, 48, 13)) {
+                biographyOpen = false;
+                if (minecraft != null) {
+                    minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                }
+            }
+            return true;
+        }
         if (pendingProfession != null) {
             double x = logicalX - leftPos;
             double y = logicalY - topPos;
@@ -2845,6 +3186,18 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 }
             } else if (button == 0 && inside(x, y, PROFESSION_CANCEL_X, PROFESSION_BUTTON_Y, 76, 17)) {
                 dismissTarget = null;
+            }
+            return true;
+        }
+        if (renaming) {
+            double x = logicalX - leftPos;
+            double y = logicalY - topPos;
+            if (button == 0 && inside(x, y, PROFESSION_CONFIRM_X, PROFESSION_BUTTON_Y, 76, 17)) {
+                confirmRename();
+            } else if (button == 0 && inside(x, y, PROFESSION_CANCEL_X, PROFESSION_BUTTON_Y, 76, 17)) {
+                closeRename();
+            } else if (renameField != null) {
+                renameField.mouseClicked(x, y, button);
             }
             return true;
         }
@@ -2950,12 +3303,26 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             }
             return true;
         }
+        if (button == 0 && selectedTab == TAB_ROLE && !menu.isRosterOnly()) {
+            TravelerEntity traveler = menu.getTraveler();
+            if (traveler != null && inside(logicalX - leftPos, logicalY - topPos,
+                    renameButtonX(traveler.getDisplayName()), 49, renameButtonWidth(), 11)) {
+                openRename(traveler);
+                return true;
+            }
+        }
         return super.mouseClicked(logicalX, logicalY, button);
     }
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         updateProfessionState();
+        if (biographyOpen) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                biographyOpen = false;
+            }
+            return true;
+        }
         if (pendingProfession != null) {
             if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
                 cancelProfessionChange();
@@ -2973,6 +3340,16 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 if (valid) {
                     requestCommand(TravelerMenu.ROSTER_DISMISS);
                 }
+            }
+            return true;
+        }
+        if (renaming) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                closeRename();
+            } else if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                confirmRename();
+            } else if (renameField != null) {
+                renameField.keyPressed(keyCode, scanCode, modifiers);
             }
             return true;
         }
@@ -3003,26 +3380,29 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
 
     @Override
     public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        return pendingProfession != null || dismissTarget != null || super.keyReleased(keyCode, scanCode, modifiers);
+        return pendingProfession != null || dismissTarget != null || renaming || biographyOpen
+                || super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
+        if (renaming && renameField != null) return renameField.charTyped(codePoint, modifiers);
         if (mealSearch != null && mealSearch.isFocused() && kitchenSkillsPage() && showingMeals) {
             return mealSearch.charTyped(codePoint, modifiers);
         }
         if (legionOpen && contractName != null && contractName.isFocused()) return contractName.charTyped(codePoint, modifiers);
-        return pendingProfession != null || dismissTarget != null || super.charTyped(codePoint, modifiers);
+        return pendingProfession != null || dismissTarget != null || biographyOpen || super.charTyped(codePoint, modifiers);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        return pendingProfession != null || dismissTarget != null || super.mouseReleased(mouseX / uiScale, mouseY / uiScale, button);
+        return pendingProfession != null || dismissTarget != null || renaming || biographyOpen
+                || super.mouseReleased(mouseX / uiScale, mouseY / uiScale, button);
     }
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        return pendingProfession != null || dismissTarget != null
+        return pendingProfession != null || dismissTarget != null || renaming || biographyOpen
                 || super.mouseDragged(mouseX / uiScale, mouseY / uiScale, button, dragX / uiScale, dragY / uiScale);
     }
 
@@ -3030,7 +3410,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (legionOpen) return true;
         updateProfessionState();
-        if (pendingProfession != null || dismissTarget != null) {
+        if (pendingProfession != null || dismissTarget != null || renaming || biographyOpen) {
             return true;
         }
         if (selectedTab == TAB_SKILLS) {
@@ -3056,7 +3436,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
 
     @Override
     public void mouseMoved(double mouseX, double mouseY) {
-        if (pendingProfession == null && dismissTarget == null) {
+        if (pendingProfession == null && dismissTarget == null && !renaming && !biographyOpen) {
             super.mouseMoved(mouseX / uiScale, mouseY / uiScale);
         }
     }
