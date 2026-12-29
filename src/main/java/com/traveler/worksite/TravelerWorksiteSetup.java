@@ -26,7 +26,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 public final class TravelerWorksiteSetup {
     private static final Map<UUID, Draft> DRAFTS = new HashMap<>();
 
-    private enum Selection { NONE, STORAGE, WORKPLACE, RANCH_FIRST, RANCH_SECOND, INPUT, PROCESSOR, OUTPUT }
+    private enum Selection { NONE, STORAGE, WORKPLACE, RANCH_FIRST, RANCH_SECOND, INPUT, PROCESSOR, OUTPUT, SMELTER }
 
     public static final class Draft {
         public final UUID token = UUID.randomUUID();
@@ -149,7 +149,8 @@ public final class TravelerWorksiteSetup {
             message(player, "point_unavailable");
             return true;
         }
-        if (draft.profession == Profession.RANCHER || draft.profession == Profession.CHEF) {
+        if (draft.profession == Profession.RANCHER || draft.profession == Profession.CHEF
+                || draft.profession == Profession.BLACKSMITH) {
             return selectLifeBlock(player, draft, pos);
         }
         boolean farmer = draft.profession == Profession.FARMER;
@@ -223,8 +224,13 @@ public final class TravelerWorksiteSetup {
         return first.equals(second) || positions.stream().anyMatch(other::contains);
     }
 
+    private static boolean isAnvil(ServerLevel level, BlockPos pos) {
+        return level.getBlockState(pos).is(net.minecraft.tags.BlockTags.ANVIL);
+    }
+
     private static boolean selectLifeBlock(ServerPlayer player, Draft draft, BlockPos pos) {
         TravelerWorksiteSettings settings = draft.settings;
+        boolean blacksmith = draft.profession == Profession.BLACKSMITH;
         switch (draft.selection) {
             case NONE -> { return false; }
             case STORAGE -> {
@@ -237,16 +243,35 @@ public final class TravelerWorksiteSetup {
                     draft.settings = draft.settings.withMealOutput(draft.storage);
                 }
                 draft.selection = draft.profession == Profession.RANCHER ? Selection.RANCH_FIRST : Selection.WORKPLACE;
-                message(player, draft.profession == Profession.RANCHER ? "select_ranch_first" : "select_workplace");
+                message(player, draft.profession == Profession.RANCHER ? "select_ranch_first"
+                        : blacksmith ? "select_anvil" : "select_workplace");
                 return true;
             }
             case WORKPLACE -> {
-                draft.workplace = pos.immutable();
+                if (blacksmith) {
+                    if (!isAnvil(player.serverLevel(), pos)) {
+                        message(player, "anvil");
+                        return true;
+                    }
+                    draft.workplace = pos.immutable();
+                    if (!settings.processors().contains(pos)) {
+                        if (settings.processors().size() >= TravelerWorksiteSettings.MAX_PROCESSORS) {
+                            message(player, "processor_limit");
+                            return true;
+                        }
+                        List<BlockPos> processors = new ArrayList<>(settings.processors());
+                        processors.add(pos.immutable());
+                        draft.settings = settings.withProcessors(processors);
+                    }
+                } else {
+                    draft.workplace = pos.immutable();
+                }
             }
             case RANCH_FIRST -> {
                 draft.settings = new TravelerWorksiteSettings(pos, null, settings.animals(), settings.inputs(),
                         settings.processors(), settings.mealOutput(), settings.shearing(),
-                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
                 draft.selection = Selection.RANCH_SECOND;
                 message(player, "select_ranch_second");
                 return true;
@@ -269,7 +294,8 @@ public final class TravelerWorksiteSetup {
                 }
                 draft.settings = new TravelerWorksiteSettings(min, max, settings.animals(), settings.inputs(),
                         settings.processors(), settings.mealOutput(), settings.shearing(),
-                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
                 draft.workplace = min;
             }
             case INPUT -> {
@@ -282,23 +308,35 @@ public final class TravelerWorksiteSetup {
                     return true;
                 }
                 if (settings.mealOutput() != null && overlaps(player, pos, settings.mealOutput())
-                        || settings.inputs().stream().anyMatch(input -> overlaps(player, pos, input))) {
+                        || settings.inputs().stream().anyMatch(input -> overlaps(player, pos, input))
+                        || blacksmith && draft.storage != null && overlaps(player, pos, draft.storage)) {
                     message(player, "container_overlap");
                     return true;
                 }
                 List<BlockPos> inputs = new ArrayList<>(settings.inputs());
                 inputs.add(pos.immutable());
-                draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
-                        inputs, settings.processors(), settings.mealOutput(), settings.shearing(),
-                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                draft.settings = settings.withInputs(inputs);
             }
             case PROCESSOR -> {
-                var state = player.serverLevel().getBlockState(pos);
-                if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)
-                        && !TravelerFarmersDelight.isCookingPot(state)
-                        && !TravelerFarmersDelight.isCuttingBoard(state)) {
-                    message(player, "processor");
-                    return true;
+                if (blacksmith) {
+                    if (!isAnvil(player.serverLevel(), pos)) {
+                        message(player, "anvil");
+                        return true;
+                    }
+                } else {
+                    var state = player.serverLevel().getBlockState(pos);
+                    if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)
+                            && !TravelerFarmersDelight.isCookingPot(state)
+                            && !TravelerFarmersDelight.isCuttingBoard(state)) {
+                        message(player, "processor");
+                        return true;
+                    }
+                    if ((state.is(Blocks.FURNACE) || state.is(Blocks.BLAST_FURNACE))
+                            && TravelerWorksites.get(player.serverLevel()).smelterConflictsWithBlacksmith(
+                                    draft.owner, player.serverLevel().dimension().location(), pos, draft.site)) {
+                        message(player, "smelter_shared");
+                        return true;
+                    }
                 }
                 if (settings.processors().size() >= TravelerWorksiteSettings.MAX_PROCESSORS) {
                     message(player, "processor_limit");
@@ -310,11 +348,10 @@ public final class TravelerWorksiteSetup {
                 }
                 List<BlockPos> processors = new ArrayList<>(settings.processors());
                 processors.add(pos.immutable());
-                draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
-                        settings.inputs(), processors, settings.mealOutput(), settings.shearing(),
-                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                draft.settings = settings.withProcessors(processors);
             }
             case OUTPUT -> {
+                if (blacksmith) return true;
                 if (!selectionContainer(player, pos)) {
                     message(player, "storage");
                     return true;
@@ -325,7 +362,38 @@ public final class TravelerWorksiteSetup {
                 }
                 draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
                         settings.inputs(), settings.processors(), pos, settings.shearing(),
-                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+            }
+            case SMELTER -> {
+                if (!blacksmith) return true;
+                ServerLevel level = player.serverLevel();
+                var state = level.getBlockState(pos);
+                if (!state.is(Blocks.FURNACE) && !state.is(Blocks.BLAST_FURNACE)) {
+                    message(player, "smelter");
+                    return true;
+                }
+                if (settings.smelters().contains(pos)) {
+                    message(player, "container_overlap");
+                    return true;
+                }
+                if (settings.smelters().size() >= TravelerWorksiteSettings.MAX_SMELTERS) {
+                    message(player, "smelter_limit");
+                    return true;
+                }
+                if (settings.inputs().stream().anyMatch(input -> overlaps(player, pos, input))
+                        || draft.storage != null && overlaps(player, pos, draft.storage)) {
+                    message(player, "container_overlap");
+                    return true;
+                }
+                if (TravelerWorksites.get(level).smelterConflictsWithChef(draft.owner,
+                        level.dimension().location(), pos, draft.site)) {
+                    message(player, "smelter_shared");
+                    return true;
+                }
+                List<BlockPos> smelters = new ArrayList<>(settings.smelters());
+                smelters.add(pos.immutable());
+                draft.settings = settings.withSmelters(smelters);
             }
         }
         draft.selection = Selection.NONE;
@@ -350,19 +418,54 @@ public final class TravelerWorksiteSetup {
         return "";
     }
 
+    static String configureSmeltItem(ServerPlayer player, TravelerEntity traveler, boolean add, ResourceLocation item) {
+        Draft draft = current(player, traveler);
+        if (draft == null || draft.storage == null || draft.workplace == null) return "expired";
+        if (draft.profession != Profession.BLACKSMITH) return "profession";
+        List<ResourceLocation> items = new ArrayList<>(draft.settings.smeltItems());
+        if (add) {
+            if (items.contains(item)) return "";
+            if (items.size() >= TravelerWorksiteSettings.MAX_SMELT_ITEMS) return "smelt_item_limit";
+            if (!TravelerWorksiteSettings.smeltingChoices(traveler).contains(item)) return "smelt_item_invalid";
+            for (ResourceLocation existing : items) {
+                if (TravelerWorksiteSettings.sameSmeltChain(player.serverLevel().getRecipeManager(),
+                        traveler.registryAccess(), existing, item)) return "smelt_chain";
+            }
+            items.add(item);
+        } else if (!items.remove(item)) {
+            return "smelt_item_invalid";
+        }
+        draft.settings = draft.settings.withSmeltItems(items);
+        return "";
+    }
+
     public static String configure(ServerPlayer player, TravelerEntity traveler, int action, int index) {
         Draft draft = current(player, traveler);
         if (draft == null) return "expired";
-        if (draft.profession != Profession.RANCHER && draft.profession != Profession.CHEF) return "profession";
+        if (draft.profession != Profession.RANCHER && draft.profession != Profession.CHEF
+                && draft.profession != Profession.BLACKSMITH) return "profession";
         TravelerWorksiteSettings settings = draft.settings;
+        boolean blacksmith = draft.profession == Profession.BLACKSMITH;
         switch (action) {
             case TravelerWorksiteNetwork.ADD_INPUT -> draft.selection = Selection.INPUT;
             case TravelerWorksiteNetwork.ADD_PROCESSOR -> {
-                if (draft.profession != Profession.CHEF) return "profession";
+                if (draft.profession != Profession.CHEF && !blacksmith) return "profession";
                 draft.selection = Selection.PROCESSOR;
             }
+            case TravelerWorksiteNetwork.ADD_SMELTER -> {
+                if (!blacksmith) return "profession";
+                draft.selection = Selection.SMELTER;
+            }
+            case TravelerWorksiteNetwork.REMOVE_SMELTER -> {
+                if (!blacksmith) return "profession";
+                List<BlockPos> smelters = new ArrayList<>(settings.smelters());
+                if (index < 0 || index >= smelters.size()) return "invalid";
+                smelters.remove(index);
+                draft.settings = settings.withSmelters(smelters);
+                return "";
+            }
             case TravelerWorksiteNetwork.SELECT_OUTPUT -> {
-                if (draft.profession == Profession.CHEF) return "invalid";
+                if (draft.profession == Profession.CHEF || blacksmith) return "invalid";
                 draft.selection = Selection.OUTPUT;
             }
             case TravelerWorksiteNetwork.SELECT_RANCH -> {
@@ -373,17 +476,26 @@ public final class TravelerWorksiteSetup {
                 boolean input = action == TravelerWorksiteNetwork.REMOVE_INPUT;
                 List<BlockPos> points = new ArrayList<>(input ? settings.inputs() : settings.processors());
                 if (index < 0 || index >= points.size()) return "invalid";
+                if (!input && blacksmith && points.get(index).equals(draft.workplace)) return "anvil_workplace";
                 points.remove(index);
-                draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
-                        input ? points : settings.inputs(), input ? settings.processors() : points, settings.mealOutput(),
-                        settings.shearing(), settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                draft.settings = input ? settings.withInputs(points) : settings.withProcessors(points);
                 return "";
             }
             case TravelerWorksiteNetwork.CLEAR_OUTPUT -> {
-                if (draft.profession == Profession.CHEF) return "invalid";
+                if (draft.profession == Profession.CHEF || blacksmith) return "invalid";
                 draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
                         settings.inputs(), settings.processors(), null, settings.shearing(),
-                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                        settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                return "";
+            }
+            case TravelerWorksiteNetwork.REPAIR_THRESHOLD_DOWN, TravelerWorksiteNetwork.REPAIR_THRESHOLD_UP -> {
+                if (!blacksmith) return "profession";
+                int delta = action == TravelerWorksiteNetwork.REPAIR_THRESHOLD_UP
+                        ? TravelerWorksiteSettings.REPAIR_THRESHOLD_STEP : -TravelerWorksiteSettings.REPAIR_THRESHOLD_STEP;
+                int next = Math.clamp(settings.repairThreshold() + delta,
+                        TravelerWorksiteSettings.MIN_REPAIR_THRESHOLD, TravelerWorksiteSettings.MAX_REPAIR_THRESHOLD);
+                draft.settings = settings.withRepairThreshold(next);
                 return "";
             }
             default -> { return "invalid"; }
@@ -391,7 +503,8 @@ public final class TravelerWorksiteSetup {
         player.closeContainer();
         message(player, switch (draft.selection) {
             case INPUT -> "select_input";
-            case PROCESSOR -> "select_processor";
+            case PROCESSOR -> blacksmith ? "select_anvil" : "select_processor";
+            case SMELTER -> "select_smelter";
             case OUTPUT -> "select_output";
             default -> "select_ranch_first";
         });
@@ -412,6 +525,8 @@ public final class TravelerWorksiteSetup {
         if (player.serverLevel().getEntity(draft.entity) instanceof TravelerEntity traveler) {
             if (draft.profession == Profession.CHEF) {
                 TravelerMenu.openKitchenSkills(player, traveler);
+            } else if (draft.profession == Profession.BLACKSMITH) {
+                TravelerMenu.openBlacksmithSkills(player, traveler);
             } else {
                 TravelerMenu.openWorksite(player, traveler);
             }
@@ -425,7 +540,9 @@ public final class TravelerWorksiteSetup {
         draft.workplace = null;
         draft.farmMin = null;
         draft.farmMax = null;
-        draft.settings = TravelerWorksiteSettings.defaults().withCookedMeals(draft.settings.cookedMeals());
+        draft.settings = TravelerWorksiteSettings.defaults().withCookedMeals(draft.settings.cookedMeals())
+                .withRepairThreshold(draft.settings.repairThreshold())
+                .withSmeltItems(draft.settings.smeltItems());
         draft.chunks.clear();
         draft.selection = Selection.STORAGE;
         player.closeContainer();

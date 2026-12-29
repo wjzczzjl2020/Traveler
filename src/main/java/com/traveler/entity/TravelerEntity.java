@@ -240,6 +240,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         setPersistenceRequired();
         goalSelector.addGoal(1, combat);
         goalSelector.addGoal(2, sleep);
+        goalSelector.addGoal(3, new TravelerRepairTrip(this));
         goalSelector.addGoal(3, new TravelerMealGoal(this));
         goalSelector.addGoal(4, leisure);
         goalSelector.addGoal(4, work);
@@ -567,6 +568,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
                 return;
             }
             progression.refreshArmorSpecialization();
+            progression.ensureBlacksmithHammer();
             TravelerMounts.serverTick(this);
             if (TravelerMounts.isRiding(this)) {
                 navigation.stop();
@@ -581,6 +583,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
             leisure.serverTick();
             sleep.serverTick();
             work.serverTick();
+            TravelerRepairTrip.emergencyStore(this);
             if (isAlive() && tickCount % 20 == 0 && TravelerRevival.isSafePosition(this, blockPosition())) {
                 lastSafePosition = GlobalPos.of(level().dimension(), blockPosition().immutable());
             }
@@ -2034,6 +2037,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         TravelerMounts.forget(this);
         legion.withdraw();
         TravelerRoster.forget(serverLevel, owner, character);
+        com.traveler.worksite.TravelerWorksites.removeOrdersForCustomer(serverLevel, character);
         entityData.set(OWNER, Optional.empty());
         combat.clearTargets();
         setTarget(null);

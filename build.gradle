@@ -34,6 +34,13 @@ def useLocalCurios = localCuriosJar.isFile()
 // 不会被打进 Traveler 的发布 JAR；源码不引用其类型，缺失时仍可正常构建。
 def localFarmersDelightJar = file("$rootDir/../../兼容模组源代码/FarmersDelight-1.21.1-1.3.4.jar")
 def useLocalFarmersDelight = localFarmersDelightJar.isFile()
+// Jade 为可选依赖，仅用本地 JAR 做编译期与本地运行参考，不打包进发布 JAR；
+// 缺少本地 JAR 时排除 compat/jade 源码目录，保证无 Jade 也能构建。
+def localJadeJar = file("$rootDir/../../兼容模组源代码/Jade-1.21.1-NeoForge-15.11.0.jar")
+def useLocalJade = localJadeJar.isFile()
+if (!useLocalJade) {
+    sourceSets.main.java.exclude 'com/traveler/compat/jade/**'
+}
 
 repositories {
     if (useLocalCurios) {
@@ -161,6 +168,10 @@ dependencies {
     if (useLocalFarmersDelight) {
         compileOnly files(localFarmersDelightJar)
         localRuntime files(localFarmersDelightJar)
+    }
+    if (useLocalJade) {
+        compileOnly files(localJadeJar)
+        localRuntime files(localJadeJar)
     }
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

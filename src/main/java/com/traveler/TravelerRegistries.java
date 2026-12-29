@@ -13,6 +13,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -22,6 +24,11 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.PickaxeItem;
+import net.minecraft.world.item.Tier;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -102,6 +109,41 @@ public final class TravelerRegistries {
             () -> new DeferredSpawnEggItem(TRAVELER, 0x8C7355, 0xDBC99F, new Item.Properties()));
     public static final DeferredItem<CommandScepterItem> COMMAND_SCEPTER = ITEMS.register("command_scepter",
             () -> new CommandScepterItem(new Item.Properties().stacksTo(1)));
+    /** 铁匠锤：耐久同铁斧（250），近战伤害与攻速同石斧。 */
+    private static final Tier BLACKSMITH_HAMMER_TIER = new Tier() {
+        @Override
+        public int getUses() {
+            return 250;
+        }
+
+        @Override
+        public float getSpeed() {
+            return 4.0F;
+        }
+
+        @Override
+        public float getAttackDamageBonus() {
+            return 1.0F;
+        }
+
+        @Override
+        public TagKey<Block> getIncorrectBlocksForDrops() {
+            return BlockTags.INCORRECT_FOR_STONE_TOOL;
+        }
+
+        @Override
+        public int getEnchantmentValue() {
+            return 14;
+        }
+
+        @Override
+        public Ingredient getRepairIngredient() {
+            return Ingredient.of(Items.IRON_INGOT);
+        }
+    };
+    public static final DeferredItem<PickaxeItem> BLACKSMITH_HAMMER = ITEMS.register("blacksmith_hammer",
+            () -> new PickaxeItem(BLACKSMITH_HAMMER_TIER, new Item.Properties().stacksTo(1)
+                    .attributes(PickaxeItem.createAttributes(BLACKSMITH_HAMMER_TIER, 7.0F, -3.2F))));
     public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TRAVELER_TAB = CREATIVE_TABS.register("traveler",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.traveler"))
@@ -110,6 +152,7 @@ public final class TravelerRegistries {
                     .displayItems((parameters, output) -> {
                         output.accept(TRAVELER_SPAWN_EGG.get());
                         output.accept(COMMAND_SCEPTER.get());
+                        output.accept(BLACKSMITH_HAMMER.get());
                         output.accept(HIGHBACK_CHAIR_ITEM.get());
                         output.accept(JOINING_TABLE_ITEM.get());
                     })

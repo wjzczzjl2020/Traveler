@@ -43,6 +43,13 @@ public final class TravelerWorkScheduler {
                 traveler.getCharacterId().orElseThrow(), new Request(traveler, kitchen, action, true));
     }
 
+    /** 顾客同伴前往铁匠铺送修/取回的寻路登记，不要求其自身处于工作模式。 */
+    public static void tripPath(TravelerEntity traveler, UUID site, Runnable action) {
+        if (!(traveler.level() instanceof ServerLevel) || traveler.getCharacterId().isEmpty()) return;
+        get(traveler).paths.computeIfAbsent(site, unused -> new LinkedHashMap<>()).putIfAbsent(
+                traveler.getCharacterId().orElseThrow(), new Request(traveler, site, action, true));
+    }
+
     public static void interact(TravelerEntity traveler, Runnable action) {
         enqueue(traveler, action, false);
     }

@@ -79,7 +79,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private static final Profession[] COMBAT_PROFESSIONS = {Profession.WARRIOR, Profession.RANGER, Profession.BERSERKER,
             Profession.NECROMANCER, Profession.FROST_MAGE};
     private static final Profession[] LIFE_PROFESSIONS = {Profession.FARMER, Profession.FISHER, Profession.LUMBERJACK,
-            Profession.RANCHER, Profession.CHEF};
+            Profession.RANCHER, Profession.CHEF, Profession.BLACKSMITH};
     private static final int PROFESSION_CARD_X = 158;
     private static final int PROFESSION_SECTION_WIDTH = 196;
     private static final int COMBAT_CARD_Y = 114;
@@ -133,6 +133,31 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private final ParchmentButton[] kitchenEquipmentRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_PROCESSORS];
     @Nullable private TravelerWorksiteNetwork.State kitchenState;
     private int kitchenRefreshTicks;
+    private ParchmentButton smithEditButton;
+    private ParchmentButton smithCancelButton;
+    private ParchmentButton smithAddAnvilButton;
+    private ParchmentButton smithAddInputButton;
+    private ParchmentButton smithThresholdDownButton;
+    private ParchmentButton smithThresholdUpButton;
+    private ParchmentButton smithDevicesButton;
+    private ParchmentButton smithSmeltListButton;
+    private ParchmentButton smithAddSmelterButton;
+    private ParchmentButton smithSmeltPreviousButton;
+    private ParchmentButton smithSmeltNextButton;
+    private final ParchmentButton[] smithAnvilRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_PROCESSORS];
+    private final ParchmentButton[] smithInputRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_INPUTS];
+    private final ParchmentButton[] smithSmelterRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_SMELTERS];
+    private final ParchmentButton[] smeltChoices = new ParchmentButton[6];
+    private final ParchmentButton[] selectedSmelts = new ParchmentButton[TravelerWorksiteSettings.MAX_SMELT_ITEMS];
+    private List<ResourceLocation> smeltChoiceList = List.of();
+    private List<ResourceLocation> smeltResults = List.of();
+    private net.minecraft.client.gui.components.EditBox smeltSearch;
+    private String smeltQuery = "";
+    private boolean showingSmelters;
+    private boolean showingSmeltList;
+    private int smeltPage;
+    @Nullable private TravelerWorksiteNetwork.State smithState;
+    private int smithRefreshTicks;
     private final ParchmentButton[][] ranchAnimalButtons = new ParchmentButton[Animal.values().length][3];
     private final ParchmentButton[] ranchProductionButtons = new ParchmentButton[3];
     @Nullable private TravelerWorksiteNetwork.State ranchState;
@@ -173,6 +198,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             } else if (screen.menu.getProfession() == Profession.CHEF) {
                 screen.kitchenState = update;
                 screen.updateKitchenButtons();
+            } else if (screen.menu.getProfession() == Profession.BLACKSMITH) {
+                screen.smithState = update;
+                screen.refreshSmeltChoices();
+                screen.updateBlacksmithButtons();
             } else {
                 return;
             }
@@ -290,7 +319,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 ignored -> requestView(TAB_ROLE, true, menu.getCuriosLayout().page(), !menu.getCuriosLayout().cosmetics()),
                 false, text("curios.cosmetic.hint")));
         lifeWorksiteButton = addRenderableWidget(new ParchmentButton(leftPos + 180, topPos + 248, 152, 18,
-                text("profession.life.open_worksite"), ignored -> selectTab(TAB_WORKSITE), false,
+                text("profession.life.open_worksite"), ignored -> handleLifeWorksiteButton(), false,
                 text("profession.life.open_worksite.hint")));
         int[] ranchActions = {TravelerWorksiteNetwork.RANCH_TOGGLE, TravelerWorksiteNetwork.RANCH_TARGET_DOWN,
                 TravelerWorksiteNetwork.RANCH_TARGET_UP};
@@ -364,9 +393,75 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                     updateKitchenButtons();
                 }
             });
+            smithEditButton = smithButton(376, 212, 144, "smith.edit", TravelerWorksiteNetwork.EDIT, -1, "smith.edit.hint", 13);
+            smithCancelButton = smithButton(376, 212, 144, "smith.cancel", TravelerWorksiteNetwork.CANCEL, -1, "smith.cancel.hint", 13);
+            smithAddAnvilButton = smithButton(158, 245, 94, "smith.add_anvil", TravelerWorksiteNetwork.ADD_PROCESSOR, -1, "smith.add_anvil.hint", 13);
+            smithAddInputButton = smithButton(258, 245, 96, "smith.add_input", TravelerWorksiteNetwork.ADD_INPUT, -1, "smith.add_input.hint", 13);
+            smithThresholdDownButton = addRenderableWidget(new ParchmentButton(leftPos + 376, topPos + 120, 20, 16,
+                    Component.literal("-"), ignored -> requestBlacksmithAction(TravelerWorksiteNetwork.REPAIR_THRESHOLD_DOWN, -1),
+                    false, text("smith.threshold_down.hint")));
+            smithThresholdUpButton = addRenderableWidget(new ParchmentButton(leftPos + 500, topPos + 120, 20, 16,
+                    Component.literal("+"), ignored -> requestBlacksmithAction(TravelerWorksiteNetwork.REPAIR_THRESHOLD_UP, -1),
+                    false, text("smith.threshold_up.hint")));
+            for (int i = 0; i < smithAnvilRemove.length; i++) {
+                smithAnvilRemove[i] = smithButton(232, 132 + i * 13, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_PROCESSOR, i, "smith.remove.hint", 13);
+            }
+            for (int i = 0; i < smithInputRemove.length; i++) {
+                smithInputRemove[i] = smithButton(336, 132 + i * 13, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_INPUT, i, "smith.remove.hint", 13);
+            }
+            smithAddSmelterButton = smithButton(158, 245, 196, "smith.add_smelter",
+                    TravelerWorksiteNetwork.ADD_SMELTER, -1, "smith.add_smelter.hint", 13);
+            for (int i = 0; i < smithSmelterRemove.length; i++) {
+                smithSmelterRemove[i] = smithButton(336, 132 + i * 13, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_SMELTER, i, "smith.remove.hint", 13);
+            }
+            smithDevicesButton = addRenderableWidget(new ParchmentButton(leftPos + 158, topPos + 263, 96, 15,
+                    Component.empty(), ignored -> {
+                        showingSmelters = !showingSmelters;
+                        showingSmeltList = false;
+                        updateBlacksmithButtons();
+                    }, false, text("smith.smelters.hint")));
+            smithSmeltListButton = addRenderableWidget(new ParchmentButton(leftPos + 258, topPos + 263, 96, 15,
+                    Component.empty(), ignored -> {
+                        showingSmeltList = !showingSmeltList;
+                        showingSmelters = false;
+                        refreshSmeltChoices();
+                        updateBlacksmithButtons();
+                    }, false, text("smith.smelt_list.hint")));
+            smithSmeltPreviousButton = addRenderableWidget(new ParchmentButton(leftPos + 158, topPos + 245, 20, 14,
+                    Component.literal("<"), ignored -> changeSmeltPage(-1), false, text("smith.smelt.previous")));
+            smithSmeltNextButton = addRenderableWidget(new ParchmentButton(leftPos + 334, topPos + 245, 20, 14,
+                    Component.literal(">"), ignored -> changeSmeltPage(1), false, text("smith.smelt.next")));
+            for (int i = 0; i < smeltChoices.length; i++) {
+                final int row = i;
+                smeltChoices[i] = addRenderableWidget(new ParchmentButton(leftPos + 180, topPos + 121 + i * 20,
+                        174, 17, Component.empty(), ignored -> clickSmelt(row, false), false, null));
+            }
+            for (int i = 0; i < selectedSmelts.length; i++) {
+                final int row = i;
+                selectedSmelts[i] = addRenderableWidget(new ParchmentButton(leftPos + 376, topPos + 106 + i * 17,
+                        144, 15, Component.empty(), ignored -> clickSmelt(row, true), false, null));
+            }
+            smeltSearch = new net.minecraft.client.gui.components.EditBox(font, 162, 106, 188, 10, text("smith.smelt.search"));
+            smeltSearch.setBordered(false);
+            smeltSearch.setTextColor(INK);
+            smeltSearch.setMaxLength(40);
+            smeltSearch.setHint(text("smith.smelt.search"));
+            smeltSearch.setValue(smeltQuery);
+            smeltSearch.setResponder(value -> {
+                if (!smeltQuery.equals(value)) {
+                    smeltQuery = value;
+                    smeltPage = 0;
+                    refreshSmeltChoices();
+                    updateBlacksmithButtons();
+                }
+            });
         }
         refreshRanchSettings();
         refreshKitchenSettings();
+        refreshBlacksmithSettings();
         addRenderableWidget(new ParchmentButton(leftPos + 476, topPos + 15, 48, 14,
                 text("close"), button -> onClose(), false, null));
         updateSlotVisibility();
@@ -555,6 +650,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         lifeWorksiteButton.active = withinEditRange(traveler) && minecraft.player != null && traveler.canManage(minecraft.player);
         updateRanchButtons();
         updateKitchenButtons();
+        updateBlacksmithButtons();
         for (ParchmentButton button : futureButtons) {
             button.visible = companionPage || rosterPage;
         }
@@ -820,11 +916,238 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             kitchenEquipmentRemove[i].visible = configure && i < settings.processors().size();
             kitchenEquipmentRemove[i].active = edit && configure;
         }
-        if (show) {
-            lifeWorksiteButton.setBounds(leftPos + 376, topPos + 258, 144, 18);
-            lifeWorksiteButton.setMessage(text(draft ? "chef.map_save" : "profession.life.open_worksite"));
-            lifeWorksiteButton.explanation = text(draft ? "chef.map_save.hint" : "profession.life.open_worksite.hint");
+        if (show) updateLifeWorksiteButton(kitchenState, draft);
+    }
+
+    private void handleLifeWorksiteButton() {
+        if (kitchenSkillsPage() && kitchenDraft() && canSaveLifeDraft(kitchenState)) {
+            saveLifeDraft(kitchenState, Profession.CHEF);
+            return;
         }
+        if (blacksmithSkillsPage() && blacksmithDraft() && canSaveLifeDraft(smithState)) {
+            saveLifeDraft(smithState, Profession.BLACKSMITH);
+            return;
+        }
+        selectTab(TAB_WORKSITE);
+    }
+
+    private void saveLifeDraft(@Nullable TravelerWorksiteNetwork.State state, Profession profession) {
+        if (state == null) return;
+        TravelerWorksiteNetwork.requestSetting(menu.containerId, TravelerWorksiteNetwork.SAVE,
+                state.draftSite(), state.token(), profession.id(), state.draftChunks(), -1);
+    }
+
+    private boolean canSaveLifeDraft(@Nullable TravelerWorksiteNetwork.State state) {
+        if (state == null || state.draftSite() == null || state.storage() == null || state.workplace() == null) return false;
+        List<Long> chunks = state.draftChunks();
+        if (chunks.isEmpty()) return false;
+        java.util.Set<Long> selected = new java.util.HashSet<>(chunks);
+        if (!selected.contains(screenChunkAt(state.storage())) || !selected.contains(screenChunkAt(state.workplace()))) return false;
+        TravelerWorksiteSettings settings = state.settings();
+        for (BlockPos pos : settings.inputs()) if (!selected.contains(screenChunkAt(pos))) return false;
+        for (BlockPos pos : settings.processors()) if (!selected.contains(screenChunkAt(pos))) return false;
+        for (BlockPos pos : settings.smelters()) if (!selected.contains(screenChunkAt(pos))) return false;
+        return settings.mealOutput() == null || selected.contains(screenChunkAt(settings.mealOutput()));
+    }
+
+    private static long screenChunkAt(BlockPos pos) {
+        return net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    private void updateLifeWorksiteButton(@Nullable TravelerWorksiteNetwork.State state, boolean draft) {
+        lifeWorksiteButton.setBounds(leftPos + 376, topPos + 258, 144, 18);
+        if (!draft) {
+            lifeWorksiteButton.setMessage(text("profession.life.open_worksite"));
+            lifeWorksiteButton.explanation = text("profession.life.open_worksite.hint");
+        } else if (canSaveLifeDraft(state)) {
+            lifeWorksiteButton.setMessage(text("worksite.save_direct"));
+            lifeWorksiteButton.explanation = text("worksite.save_direct.hint");
+        } else {
+            lifeWorksiteButton.setMessage(text("worksite.goto_save"));
+            lifeWorksiteButton.explanation = text("worksite.goto_save.hint");
+        }
+    }
+
+    private boolean blacksmithSkillsPage() {
+        return selectedTab == TAB_SKILLS && menu.getProfession() == Profession.BLACKSMITH && !menu.isRosterOnly();
+    }
+
+    private boolean blacksmithDraft() {
+        return smithState != null && !smithState.token().equals(TravelerWorksiteNetwork.NO_TOKEN);
+    }
+
+    @Nullable
+    private TravelerWorksites.View boundBlacksmith() {
+        return smithState == null || smithState.bound() == null ? null : smithState.sites().stream()
+                .filter(site -> site.id().equals(smithState.bound()) && site.profession().equals(Profession.BLACKSMITH.id()))
+                .findFirst().orElse(null);
+    }
+
+    private TravelerWorksiteSettings blacksmithSettings() {
+        if (blacksmithDraft()) return smithState.settings();
+        var site = boundBlacksmith();
+        return site == null ? TravelerWorksiteSettings.defaults() : site.settings();
+    }
+
+    private boolean canEditBlacksmith() {
+        TravelerEntity traveler = menu.getTraveler();
+        return blacksmithSkillsPage() && withinEditRange(traveler) && minecraft.player != null
+                && traveler.canManage(minecraft.player);
+    }
+
+    private void refreshBlacksmithSettings() {
+        if (!canEditBlacksmith()) return;
+        smithRefreshTicks = 40;
+        if (showingSmeltList) refreshSmeltChoices();
+        TravelerWorksiteNetwork.request(menu.containerId, TravelerWorksiteNetwork.REFRESH, null,
+                TravelerWorksiteNetwork.NO_TOKEN, Profession.BLACKSMITH.id(), List.of());
+    }
+
+    private ParchmentButton smithButton(int x, int y, int width, String label, int action, int index, String hint, int height) {
+        return addRenderableWidget(new ParchmentButton(leftPos + x, topPos + y, width, height,
+                text(label), ignored -> requestBlacksmithAction(action, index), false, text(hint)));
+    }
+
+    private void requestBlacksmithAction(int action, int index) {
+        if (!canEditBlacksmith() || smithState == null) return;
+        var site = boundBlacksmith();
+        if (action == TravelerWorksiteNetwork.EDIT ? blacksmithDraft() || site == null : !blacksmithDraft()) return;
+        TravelerWorksiteNetwork.requestSetting(menu.containerId, action,
+                blacksmithDraft() ? smithState.draftSite() : site.id(), smithState.token(),
+                Profession.BLACKSMITH.id(), List.of(), index);
+    }
+
+    private boolean smithPointsReady() {
+        return blacksmithDraft() && smithState != null && smithState.storage() != null && smithState.workplace() != null;
+    }
+
+    private void refreshSmeltChoices() {
+        var traveler = menu.getTraveler();
+        if (!showingSmeltList || traveler == null) return;
+        smeltChoiceList = TravelerWorksiteSettings.smeltingChoices(traveler);
+        String query = smeltQuery.trim().toLowerCase(Locale.ROOT);
+        if (query.isEmpty()) {
+            smeltResults = smeltChoiceList;
+        } else {
+            List<ResourceLocation> filtered = new ArrayList<>();
+            for (ResourceLocation id : smeltChoiceList) {
+                Component name = BuiltInRegistries.ITEM.containsKey(id)
+                        ? BuiltInRegistries.ITEM.get(id).getDescription() : Component.literal(id.toString());
+                if (TravelerPinyin.matches(name.getString(), query)
+                        || id.toString().toLowerCase(Locale.ROOT).contains(query)) {
+                    filtered.add(id);
+                }
+            }
+            smeltResults = filtered;
+        }
+        smeltPage = Mth.clamp(smeltPage, 0, smeltPages() - 1);
+    }
+
+    private int smeltPages() {
+        return Math.max(1, Math.ceilDiv(smeltResults.size(), smeltChoices.length));
+    }
+
+    private void changeSmeltPage(int step) {
+        smeltPage = Mth.clamp(smeltPage + step, 0, smeltPages() - 1);
+        updateBlacksmithButtons();
+    }
+
+    private void clickSmelt(int row, boolean fromSelection) {
+        if (!showingSmeltList || !canEditBlacksmith() || !smithPointsReady()) return;
+        var selected = smithState.settings().smeltItems();
+        var entries = fromSelection ? selected : smeltResults;
+        int index = fromSelection ? row : smeltPage * smeltChoices.length + row;
+        if (index >= entries.size()) return;
+        var id = entries.get(index);
+        TravelerWorksiteNetwork.requestSmeltItem(menu.containerId, smithState.draftSite(), smithState.token(),
+                id, !selected.contains(id));
+    }
+
+    private void updateSmeltButtons(boolean visible, boolean editable, TravelerWorksiteSettings settings) {
+        if (smeltSearch != null && !visible) smeltSearch.setFocused(false);
+        if (smithSmeltPreviousButton == null) return;
+        smithSmeltPreviousButton.visible = smithSmeltNextButton.visible = visible;
+        smithSmeltPreviousButton.active = visible && editable && smeltPage > 0;
+        smithSmeltNextButton.active = visible && editable && smeltPage + 1 < smeltPages();
+        for (int i = 0; i < smeltChoices.length; i++) {
+            int index = smeltPage * smeltChoices.length + i;
+            var button = smeltChoices[i];
+            button.visible = visible && index < smeltResults.size();
+            if (button.visible) updateSmeltRow(button, smeltResults.get(index), settings.smeltItems(), false, editable);
+        }
+        for (int i = 0; i < selectedSmelts.length; i++) {
+            var button = selectedSmelts[i];
+            button.visible = visible && i < settings.smeltItems().size();
+            if (button.visible) updateSmeltRow(button, settings.smeltItems().get(i), settings.smeltItems(), true, editable);
+        }
+    }
+
+    private void updateSmeltRow(ParchmentButton button, ResourceLocation id, List<ResourceLocation> selected,
+            boolean fromSelection, boolean editable) {
+        boolean chosen = selected.contains(id);
+        boolean unavailable = fromSelection && !smeltChoiceList.isEmpty() && !smeltChoiceList.contains(id);
+        boolean full = !chosen && selected.size() >= TravelerWorksiteSettings.MAX_SMELT_ITEMS;
+        button.active = editable && !full;
+        button.stateful = button.selected = chosen && !fromSelection;
+        Component name = BuiltInRegistries.ITEM.containsKey(id)
+                ? BuiltInRegistries.ITEM.get(id).getDescription() : Component.literal(id.toString());
+        String mark = fromSelection ? (unavailable ? "! " : editable ? "- " : "") : chosen ? "[x] " : "[ ] ";
+        button.setMessage(Component.literal(mark).append(name));
+        Component hint;
+        if (unavailable) hint = Component.translatable("message.traveler.worksite.smelt_item_invalid");
+        else if (!canEditBlacksmith()) hint = text("behavior.too_far");
+        else if (!editable) hint = text("smith.smelt.edit");
+        else if (full) hint = Component.translatable("message.traveler.worksite.smelt_item_limit");
+        else hint = text(chosen ? "smith.smelt.remove" : "smith.smelt.add");
+        button.explanation = Component.empty().append(name).append("\n").append(id.toString()).append("\n").append(hint);
+    }
+
+    private void updateBlacksmithButtons() {
+        if (smithEditButton == null) return;
+        boolean show = blacksmithSkillsPage();
+        boolean edit = canEditBlacksmith();
+        boolean draft = blacksmithDraft();
+        var settings = blacksmithSettings();
+        var site = boundBlacksmith();
+        boolean configure = show && draft;
+        boolean listView = show && showingSmeltList;
+        boolean smelterView = show && showingSmelters && !listView;
+        boolean normalView = show && !listView && !smelterView;
+        smithEditButton.visible = show && !draft && site != null;
+        smithEditButton.active = edit && site != null && minecraft.level != null
+                && site.dimension().equals(minecraft.level.dimension().location());
+        smithCancelButton.visible = show && draft;
+        smithCancelButton.active = edit && draft;
+        smithAddAnvilButton.visible = smithAddInputButton.visible = normalView && configure;
+        smithAddAnvilButton.active = edit && configure && settings.processors().size() < TravelerWorksiteSettings.MAX_PROCESSORS;
+        smithAddInputButton.active = edit && configure && settings.inputs().size() < TravelerWorksiteSettings.MAX_INPUTS;
+        for (int i = 0; i < smithAnvilRemove.length; i++) {
+            smithAnvilRemove[i].visible = normalView && configure && i < settings.processors().size();
+            smithAnvilRemove[i].active = edit && configure;
+        }
+        for (int i = 0; i < smithInputRemove.length; i++) {
+            smithInputRemove[i].visible = normalView && configure && i < settings.inputs().size();
+            smithInputRemove[i].active = edit && configure;
+        }
+        smithAddSmelterButton.visible = smelterView && configure;
+        smithAddSmelterButton.active = edit && configure && settings.smelters().size() < TravelerWorksiteSettings.MAX_SMELTERS;
+        for (int i = 0; i < smithSmelterRemove.length; i++) {
+            smithSmelterRemove[i].visible = smelterView && configure && i < settings.smelters().size();
+            smithSmelterRemove[i].active = edit && configure;
+        }
+        smithThresholdDownButton.visible = smithThresholdUpButton.visible = show && !listView;
+        smithThresholdDownButton.active = edit && draft
+                && settings.repairThreshold() > TravelerWorksiteSettings.MIN_REPAIR_THRESHOLD;
+        smithThresholdUpButton.active = edit && draft
+                && settings.repairThreshold() < TravelerWorksiteSettings.MAX_REPAIR_THRESHOLD;
+        smithDevicesButton.visible = smithSmeltListButton.visible = show;
+        smithDevicesButton.active = smithSmeltListButton.active = show;
+        smithDevicesButton.setMessage(text(showingSmelters ? "smith.back_devices" : "smith.smelters_button"));
+        smithSmeltListButton.setMessage(showingSmeltList ? text("smith.smelt.back")
+                : Component.translatable("gui.traveler.smith.smelt_list_button", settings.smeltItems().size(),
+                        TravelerWorksiteSettings.MAX_SMELT_ITEMS));
+        updateSmeltButtons(listView, edit && draft && smithPointsReady(), settings);
+        if (show) updateLifeWorksiteButton(smithState, draft);
     }
 
     private boolean ranchSkillsPage() {
@@ -1480,6 +1803,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             renderChefSkillsPage(graphics);
             return;
         }
+        if (menu.getProfession() == Profession.BLACKSMITH) {
+            renderBlacksmithSkillsPage(graphics);
+            return;
+        }
         drawFitted(graphics, text("profession.life.title"), 158, 88, 196, INK);
         graphics.hLine(158, 354, 100, RULE);
         drawRounded(graphics, 164, 112, 184, 84, BORDER);
@@ -1560,6 +1887,97 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 : Component.literal(output.getX() + ", " + output.getY() + ", " + output.getZ()),
                 381, 132, 134, MUTED);
         graphics.drawWordWrap(font, text("chef.selection_hint"), 376, 172, 144, MUTED);
+    }
+
+    private void renderBlacksmithSkillsPage(GuiGraphics graphics) {
+        var settings = blacksmithSettings();
+        var site = boundBlacksmith();
+        drawFitted(graphics, text(showingSmeltList ? "smith.smelt.title"
+                : showingSmelters ? "smith.smelters_title" : "smith.title"), 158, 88, 196, INK);
+        graphics.hLine(158, 354, 100, RULE);
+        if (showingSmeltList) {
+            renderSmeltChoices(graphics, settings);
+        } else {
+            drawFitted(graphics, text(smithState == null ? "smith.loading"
+                    : blacksmithDraft() ? "smith.draft" : site == null ? "smith.unbound" : "smith.bound"),
+                    158, 107, 196, MUTED);
+            if (showingSmelters) renderSmithSmelterList(graphics, settings);
+            else renderBlacksmithPoints(graphics, settings);
+            drawFitted(graphics, text("smith.threshold"), 376, 104, 144, INK);
+            drawCentered(graphics, Component.translatable("gui.traveler.smith.threshold_value", settings.repairThreshold()),
+                    448, 124, 96, INK);
+            graphics.drawWordWrap(font, text(showingSmelters ? "smith.smelters_hint" : "smith.threshold_hint"),
+                    376, 145, 142, MUTED);
+            BlockPos storage = blacksmithDraft() && smithState != null ? smithState.storage()
+                    : site == null ? null : site.storage();
+            BlockPos workplace = blacksmithDraft() && smithState != null ? smithState.workplace()
+                    : site == null ? null : site.workplace();
+            drawFitted(graphics, Component.translatable("gui.traveler.smith.storage", position(storage)), 376, 184, 144, MUTED);
+            drawFitted(graphics, Component.translatable("gui.traveler.smith.workplace", position(workplace)), 376, 196, 144, MUTED);
+        }
+        drawFitted(graphics, text("worksite.status." + menu.getWorkStatus().name().toLowerCase(Locale.ROOT)),
+                376, 230, 144, INK);
+        if (site != null) drawFitted(graphics, Component.literal(site.dimension().getPath()), 376, 244, 144, MUTED);
+    }
+
+    private void renderSmithSmelterList(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        drawFitted(graphics, text("smith.smelters"), 158, 119, 196, INK);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_SMELTERS; i++) {
+            int y = 132 + i * 13;
+            drawRounded(graphics, 158, y - 2, 196, 12, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i < settings.smelters().size()) {
+                BlockPos pos = settings.smelters().get(i);
+                drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                        161, y, 170, MUTED);
+            }
+        }
+    }
+
+    private void renderSmeltChoices(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        drawRounded(graphics, 158, 103, 196, 15, smeltSearch != null && smeltSearch.isFocused() ? 0xFFF2DFAC : 0xFFE6D4B0);
+        if (smeltSearch != null) smeltSearch.render(graphics, -1, -1, 0);
+        int start = smeltPage * smeltChoices.length;
+        for (int i = 0; i < smeltChoices.length && start + i < smeltResults.size(); i++) {
+            var item = BuiltInRegistries.ITEM.get(smeltResults.get(start + i));
+            graphics.renderItem(item.getDefaultInstance(), 159, 121 + i * 20);
+        }
+        if (smeltResults.isEmpty()) {
+            drawCentered(graphics, text(smeltChoiceList.isEmpty() ? "smith.smelt.none" : "smith.smelt.no_match"), 256, 172, 192, MUTED);
+        }
+        drawCentered(graphics, Component.literal((smeltPage + 1) + " / " + smeltPages()), 256, 248, 146, INK);
+        drawFitted(graphics, text("smith.smelt.selected"), 376, 88, 144, INK);
+        graphics.hLine(376, 520, 100, RULE);
+        if (settings.smeltItems().isEmpty()) {
+            graphics.drawWordWrap(font, text("smith.smelt.empty"), 376, 110, 144, MUTED);
+        }
+    }
+
+    private void renderBlacksmithPoints(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        drawFitted(graphics, text("smith.anvils"), 158, 119, 94, INK);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_PROCESSORS; i++) {
+            int y = 132 + i * 13;
+            drawRounded(graphics, 158, y - 2, 94, 12, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i < settings.processors().size()) {
+                BlockPos pos = settings.processors().get(i);
+                drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                        161, y, 68, MUTED);
+            }
+        }
+        drawFitted(graphics, text("smith.inputs"), 258, 119, 96, INK);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_INPUTS; i++) {
+            int y = 132 + i * 13;
+            drawRounded(graphics, 258, y - 2, 96, 12, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i < settings.inputs().size()) {
+                BlockPos pos = settings.inputs().get(i);
+                drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                        261, y, 72, MUTED);
+            }
+        }
+    }
+
+    private static Component position(@Nullable BlockPos pos) {
+        return pos == null ? text("worksite.unset")
+                : Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ());
     }
 
     private void renderRanchSkillsPage(GuiGraphics graphics) {
@@ -1669,6 +2087,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             case LUMBERJACK -> Items.IRON_AXE;
             case RANCHER -> Items.SHEARS;
             case CHEF -> Items.COOKED_BEEF;
+            case BLACKSMITH -> Items.ANVIL;
             default -> Items.BOOK;
         });
         graphics.renderItem(item, x + (size - 16) / 2, y + (size - 16) / 2);
@@ -1797,6 +2216,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             case LUMBERJACK -> TravelerMenu.CHANGE_TO_LUMBERJACK;
             case RANCHER -> TravelerMenu.CHANGE_TO_RANCHER;
             case CHEF -> TravelerMenu.CHANGE_TO_CHEF;
+            case BLACKSMITH -> TravelerMenu.CHANGE_TO_BLACKSMITH;
             default -> -1;
         };
         if (command >= 0) {
@@ -2349,6 +2769,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         }
         if (ranchSkillsPage() && --ranchRefreshTicks <= 0) refreshRanchSettings();
         if (kitchenSkillsPage() && --kitchenRefreshTicks <= 0) refreshKitchenSettings();
+        if (blacksmithSkillsPage() && --smithRefreshTicks <= 0) refreshBlacksmithSettings();
         if (screenMessageTicks > 0) {
             screenMessageTicks--;
         }
@@ -3070,7 +3491,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 return button == lifeWorksiteButton && !button.active ? text("behavior.too_far") : button.explanation;
             }
         }
-        if (kitchenSkillsPage()) {
+        if (kitchenSkillsPage() || blacksmithSkillsPage()) {
             for (var child : children()) {
                 if (child instanceof ParchmentButton button && button.visible && button.explanation != null
                         && inside(mouseX, mouseY, button.getX(), button.getY(), button.getWidth(), button.getHeight())) {
@@ -3215,6 +3636,15 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             mealSearch.mouseClicked(logicalX - leftPos, logicalY - topPos, button);
             return true;
         }
+        if (button == 0 && selectedTab == TAB_SKILLS && showingSmeltList && blacksmithSkillsPage() && smeltSearch != null
+                && inside(logicalX - leftPos, logicalY - topPos, 158, 103, 196, 15)) {
+            if (!smeltSearch.isFocused()) {
+                setFocused(smeltSearch);
+                smeltSearch.setFocused(true);
+            }
+            smeltSearch.mouseClicked(logicalX - leftPos, logicalY - topPos, button);
+            return true;
+        }
         int renderToggle = curioToggleAt(logicalX, logicalY);
         if (button == 0 && renderToggle >= 0 && menu.getCarried().isEmpty()) {
             TravelerNetwork.requestCurioRender(menu.containerId, TravelerMenu.SLOT_COUNT + renderToggle);
@@ -3223,6 +3653,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         if (selectedTab != TAB_ROLE || menu.isRosterOnly()) {
             if (button == 0 && selectedTab == TAB_SKILLS && mealSearch != null && mealSearch.isFocused()) {
                 mealSearch.setFocused(false);
+            }
+            if (button == 0 && selectedTab == TAB_SKILLS && smeltSearch != null && smeltSearch.isFocused()) {
+                smeltSearch.setFocused(false);
             }
             for (net.minecraft.client.gui.components.events.GuiEventListener child : children()) {
                 if (child.mouseClicked(logicalX, logicalY, button)) {
@@ -3237,6 +3670,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             double y = logicalY - topPos;
             if (mealSearch != null && mealSearch.isFocused()) {
                 mealSearch.setFocused(false);
+            }
+            if (smeltSearch != null && smeltSearch.isFocused()) {
+                smeltSearch.setFocused(false);
             }
             if (button == 0 && selectedTab == TAB_SKILLS) {
                 if (menu.getProfession() == Profession.NECROMANCER) {
@@ -3360,6 +3796,13 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             }
             if (mealSearch.keyPressed(keyCode, scanCode, modifiers)) return true;
         }
+        if (smeltSearch != null && smeltSearch.isFocused() && blacksmithSkillsPage() && showingSmeltList) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                smeltSearch.setFocused(false);
+                return true;
+            }
+            if (smeltSearch.keyPressed(keyCode, scanCode, modifiers)) return true;
+        }
         if (legionOpen) {
             if (contractName != null && contractName.isFocused()) {
                 if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
@@ -3389,6 +3832,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         if (renaming && renameField != null) return renameField.charTyped(codePoint, modifiers);
         if (mealSearch != null && mealSearch.isFocused() && kitchenSkillsPage() && showingMeals) {
             return mealSearch.charTyped(codePoint, modifiers);
+        }
+        if (smeltSearch != null && smeltSearch.isFocused() && blacksmithSkillsPage() && showingSmeltList) {
+            return smeltSearch.charTyped(codePoint, modifiers);
         }
         if (legionOpen && contractName != null && contractName.isFocused()) return contractName.charTyped(codePoint, modifiers);
         return pendingProfession != null || dismissTarget != null || biographyOpen || super.charTyped(codePoint, modifiers);

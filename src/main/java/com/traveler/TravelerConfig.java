@@ -30,6 +30,8 @@ public final class TravelerConfig {
     public static final ModConfigSpec.IntValue RANCH_VOLUME_LIMIT;
     public static final ModConfigSpec.BooleanValue RANCH_EGG_HATCHING;
     public static final ModConfigSpec.IntValue RANCH_EGG_RESERVE;
+    public static final ModConfigSpec.IntValue BLACKSMITH_FALLBACK_INGOTS;
+    public static final ModConfigSpec.IntValue BLACKSMITH_EMERGENCY_PERCENT;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -78,6 +80,12 @@ public final class TravelerConfig {
                 .comment("Legacy egg-hatching default for ranches without a saved toggle; configure each ranch on its Skills page.")
                 .define("ranchEggHatching", false);
         RANCH_EGG_RESERVE = builder.defineInRange("ranchEggReserve", 16, 0, 4096);
+        BLACKSMITH_FALLBACK_INGOTS = builder
+                .comment("Iron ingots needed to fully repair an item with no repair material by 4 damage tiers (8/16/24/32 by default).")
+                .defineInRange("blacksmithFallbackIngots", 32, 4, 64);
+        BLACKSMITH_EMERGENCY_PERCENT = builder
+                .comment("Remaining durability percentage at or below which companions stow equipment in their supplies.")
+                .defineInRange("blacksmithEmergencyPercent", 5, 1, 100);
         builder.pop();
         SPEC = builder.build();
     }

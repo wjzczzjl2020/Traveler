@@ -480,7 +480,12 @@ public final class TravelerSleep extends Goal {
     private void waitAtBed(Status reason) {
         status = reason;
         if (traveler.getMovement().getMode() == TravelerMovement.Mode.WORK && !traveler.isSleeping()) {
-            traveler.getWork().rest(reason);
+            if (reason == Status.INTERRUPTED || reason == Status.OCCUPIED || reason == Status.UNREACHABLE) {
+                // 临时等待（刚下椅、床位被占或重试寻路）时原地等待，不再先走回工作点。
+                traveler.getNavigation().stop();
+            } else {
+                traveler.getWork().rest(reason);
+            }
         } else {
             traveler.getNavigation().stop();
             if (traveler.isSleeping()) {

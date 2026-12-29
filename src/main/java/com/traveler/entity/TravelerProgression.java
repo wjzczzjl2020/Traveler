@@ -2,10 +2,14 @@ package com.traveler.entity;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -20,7 +24,7 @@ public final class TravelerProgression {
     public enum Profession {
         NONE("none"), WARRIOR("warrior"), BERSERKER("berserker"), RANGER("ranger"),
         FARMER("farmer"), FISHER("fisher"), LUMBERJACK("lumberjack"), RANCHER("rancher"), CHEF("chef"),
-        NECROMANCER("necromancer"), FROST_MAGE("frost_mage");
+        NECROMANCER("necromancer"), FROST_MAGE("frost_mage"), BLACKSMITH("blacksmith");
 
         private final String id;
 
@@ -38,7 +42,8 @@ public final class TravelerProgression {
         }
 
         public boolean isLifeProfession() {
-            return this == FARMER || this == FISHER || this == LUMBERJACK || this == RANCHER || this == CHEF;
+            return this == FARMER || this == FISHER || this == LUMBERJACK || this == RANCHER || this == CHEF
+                    || this == BLACKSMITH;
         }
 
         public static Profession fromId(String id) {
@@ -133,6 +138,7 @@ public final class TravelerProgression {
     private String professionId = Profession.NONE.id();
     private int level = 1;
     private int experience;
+    private boolean blacksmithHammerGranted;
 
     public TravelerProgression(TravelerEntity traveler) {
         this.traveler = traveler;
@@ -141,6 +147,7 @@ public final class TravelerProgression {
     public void load(CompoundTag tag) {
         savedData = tag.copy();
         professionId = tag.contains("Profession", Tag.TAG_STRING) ? tag.getString("Profession") : Profession.NONE.id();
+        blacksmithHammerGranted = tag.getBoolean("BlacksmithHammerGranted");
         level = 1;
         experience = 0;
         if (hasLevelProgression()) {
@@ -158,6 +165,9 @@ public final class TravelerProgression {
             tag.putInt("Level", level);
             tag.putInt("Experience", experience);
         }
+        if (blacksmithHammerGranted) {
+            tag.putBoolean("BlacksmithHammerGranted", true);
+        }
         return tag;
     }
 
@@ -173,7 +183,39 @@ public final class TravelerProgression {
         traveler.mana().initialize();
         traveler.getCombat().clearTargets();
         refreshAttributes(true);
+        if (profession == Profession.BLACKSMITH) {
+            giveBlacksmithHammer();
+        }
         return true;
+    }
+
+    /** 旧存档中的铁匠在读档后补发一次铁匠锤；已发放过的存档不重复补发。 */
+    public void ensureBlacksmithHammer() {
+        if (traveler.level().isClientSide || getProfession() != Profession.BLACKSMITH
+                || blacksmithHammerGranted) return;
+        giveBlacksmithHammer();
+    }
+
+    private void giveBlacksmithHammer() {
+        blacksmithHammerGranted = true;
+        ItemStack hammer = new ItemStack(com.traveler.TravelerRegistries.BLACKSMITH_HAMMER.get());
+        ItemStack main = traveler.getMainHandItem();
+        if (com.traveler.worksite.TravelerWorkInventory.isBlacksmithHammer(main)) return;
+        for (int slot = 0; slot < traveler.getSupplies().getContainerSize(); slot++) {
+            ItemStack stack = traveler.getSupplies().getItem(slot);
+            if (!com.traveler.worksite.TravelerWorkInventory.isBlacksmithHammer(stack)) continue;
+            ItemStack existing = stack.split(1);
+            traveler.getSupplies().setItem(slot, main);
+            traveler.getSupplies().setChanged();
+            traveler.setItemSlot(EquipmentSlot.MAINHAND, existing);
+            return;
+        }
+        if (!main.isEmpty()) {
+            ItemStack remainder = traveler.getSupplies().addItem(main.copy());
+            if (!remainder.isEmpty()) traveler.spawnAtLocation(remainder);
+            traveler.getSupplies().setChanged();
+        }
+        traveler.setItemSlot(EquipmentSlot.MAINHAND, hammer);
     }
 
     public boolean setProfessionLevel(int targetLevel) {
@@ -202,6 +244,16 @@ public final class TravelerProgression {
             if (level != oldLevel) {
                 traveler.mana().rescale(oldLevel, level);
                 refreshAttributes(true);
+                if (traveler.level() instanceof ServerLevel serverLevel) {
+                    ServerPlayer owner = traveler.ownerId()
+                            .map(uuid -> serverLevel.getServer().getPlayerList().getPlayer(uuid)).orElse(null);
+                    if (owner != null) {
+                        owner.sendSystemMessage(Component.translatable("message.traveler.level.up",
+                                traveler.getDisplayName(), level,
+                                Component.translatable("gui.traveler.profession." + getProfession().id()))
+                                .withStyle(ChatFormatting.GOLD));
+                    }
+                }
             }
         }
         repairEquipment(amount);

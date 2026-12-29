@@ -94,6 +94,8 @@ public final class TravelerMod {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, TravelerExperience::onDeath);
         NeoForge.EVENT_BUS.addListener(TravelerExperience::onServerTick);
         NeoForge.EVENT_BUS.addListener(TravelerBedBindings::onServerTick);
+        NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerChairBindings::onServerTick);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.traveler.entity.TravelerChairBindings::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(TravelerExperience::onServerStopped);
         NeoForge.EVENT_BUS.addListener(com.traveler.entity.TravelerWorkHostiles::onJoin);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, this::onEntityJoinLevel);

@@ -7,8 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
@@ -44,11 +46,24 @@ public final class TravelerWorkNavigation extends GroundPathNavigation {
     private final Map<BlockPos, BlockState> openedGates = new HashMap<>();
     private final Map<BlockPos, BlockState> openedDoors = new HashMap<>();
     @Nullable private BooleanSupplier interactionReached;
+    private boolean extendedPath;
+    private boolean leafPassage;
+    @Nullable private Predicate<BlockPos> leafAllowed;
 
     public TravelerWorkNavigation(Mob mob, Level level) {
         super(mob, level);
         // 允许寻路穿过水面节点，农民才能进入一格深的水田维护水稻。
         setCanFloat(true);
+    }
+
+    /** 伐木工寻路时可穿过工作区内树叶节点，并在行进中清理挡路树叶。 */
+    void setLeafPassage(boolean enabled, @Nullable TravelerEntity traveler) {
+        leafPassage = enabled && traveler != null && traveler.level() instanceof ServerLevel;
+        leafAllowed = leafPassage ? pos -> TravelerWorksites.contains(traveler, pos) : null;
+    }
+
+    boolean passableLeaf(BlockPos pos) {
+        return leafPassage && leafAllowed != null && leafAllowed.test(pos);
     }
 
     @Override
@@ -62,10 +77,22 @@ public final class TravelerWorkNavigation extends GroundPathNavigation {
         return new PathFinder(evaluator, Math.max(maxVisitedNodes, 8192));
     }
 
+    /** 自主送修等跨区行程使用与工作寻路相同的长距离搜索范围。 */
+    @Nullable
+    public Path createLongPath(Set<BlockPos> targets) {
+        extendedPath = true;
+        try {
+            return createPath(targets, 0);
+        } finally {
+            extendedPath = false;
+        }
+    }
+
     @Override
     protected Path createPath(Set<BlockPos> targets, int regionOffset, boolean offsetUpward, int accuracy, float followRange) {
         TravelerEntity traveler = workTraveler();
-        if (traveler == null || traveler.getMovement().getMode() != TravelerMovement.Mode.WORK) {
+        if (traveler == null
+                || traveler.getMovement().getMode() != TravelerMovement.Mode.WORK && !extendedPath) {
             return super.createPath(targets, regionOffset, offsetUpward, accuracy, followRange);
         }
         return super.createPath(targets, regionOffset, offsetUpward, accuracy, Math.max(followRange, WORK_PATH_RANGE));
@@ -511,6 +538,12 @@ public final class TravelerWorkNavigation extends GroundPathNavigation {
 
         @Override
         public PathType getPathType(PathfindingContext context, int x, int y, int z) {
+            if (navigation.leafPassage && actualContext != null) {
+                BlockPos pos = new BlockPos(x, y, z);
+                if (navigation.passableLeaf(pos) && actualContext.getBlockState(pos).is(BlockTags.LEAVES)) {
+                    return PathType.OPEN;
+                }
+            }
             if (gateSearch) {
                 BlockPos pos = new BlockPos(x, y, z);
                 BlockState state = actualContext.getBlockState(pos);

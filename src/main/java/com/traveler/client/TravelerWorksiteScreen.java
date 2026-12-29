@@ -150,6 +150,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
             chunks.clear();
             chunks.addAll(update.draftChunks());
             if (drafting() && profession() == Profession.CHEF) configuration = false;
+            if (drafting() && profession() == Profession.BLACKSMITH && configuration && configPage == 0) configPage = 1;
             if (update.draftSite() != null) {
                 selected = update.draftSite();
             }
@@ -273,7 +274,8 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
     }
 
     private boolean lifeSettingsSite() {
-        return siteProfession() == Profession.RANCHER || siteProfession() == Profession.CHEF;
+        return siteProfession() == Profession.RANCHER || siteProfession() == Profession.CHEF
+                || siteProfession() == Profession.BLACKSMITH;
     }
 
     private boolean ranchSite() {
@@ -287,7 +289,9 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
 
     private void updateConfigButtons(boolean editable) {
         boolean chef = siteProfession() == Profession.CHEF;
+        boolean blacksmith = siteProfession() == Profession.BLACKSMITH;
         if (!lifeSettingsSite() || chef) configuration = false;
+        if (configuration && blacksmith && configPage == 0) configPage = 1;
         configButton.visible = lifeSettingsSite();
         configButton.active = chef ? editable && (!drafting() || state.storage() != null && state.workplace() != null) : editable;
         configButton.selected = configuration;
@@ -303,7 +307,13 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
             configTabs[i].selected = configPage == i;
             configTabs[i].active = true;
         }
-        configTabs[2].setMessage(text(ranchSite() ? "worksite.output" : "worksite.kitchen"));
+        configTabs[1].setMessage(text(blacksmith ? "worksite.blacksmith_inputs" : "worksite.inputs"));
+        configTabs[2].setMessage(text(ranchSite() ? "worksite.output"
+                : blacksmith ? "worksite.blacksmith_anvils" : "worksite.kitchen"));
+        inputButton.setMessage(text(blacksmith ? "worksite.blacksmith_add_input" : "worksite.add_input"));
+        inputButton.explanation = text(blacksmith ? "worksite.blacksmith_add_input.hint" : "worksite.add_input.hint");
+        processorButton.setMessage(text(blacksmith ? "worksite.blacksmith_add_anvil" : "worksite.add_processor"));
+        processorButton.explanation = text(blacksmith ? "worksite.blacksmith_add_processor.hint" : "worksite.add_processor.hint");
         if (chef || !configuration) return;
         boolean modify = editable && drafting();
         if (configPage == 0) {
@@ -316,9 +326,9 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
             }
         } else {
             processorButton.visible = !ranchSite();
-            outputButton.visible = clearOutputButton.visible = true;
+            outputButton.visible = clearOutputButton.visible = !blacksmith;
             processorButton.active = modify && settings().processors().size() < TravelerWorksiteSettings.MAX_PROCESSORS;
-            clearOutputButton.active = modify && settings().mealOutput() != null;
+            clearOutputButton.active = !blacksmith && modify && settings().mealOutput() != null;
             for (int i = 0; i < processorRemoveButtons.length; i++) {
                 processorRemoveButtons[i].visible = !ranchSite() && i < settings().processors().size();
             }
@@ -359,7 +369,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
                 && view.members() < state.memberLimit();
         unbindButton.active = editable && state != null && state.bound() != null && !drafting();
         reselectButton.active = editable && drafting();
-        Component missing = chefRequirement();
+        Component missing = lifeRequirement();
         saveButton.active = editable && drafting() && state.storage() != null && state.workplace() != null
                 && !chunks.isEmpty() && chunks.size() <= state.chunkLimit()
                 && chunks.contains(chunkAt(state.storage())) && chunks.contains(chunkAt(state.workplace()))
@@ -495,6 +505,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
     private boolean registeredChunk(int x, int z) {
         return lifeSettingsSite() && (settings().inputs().stream().anyMatch(pos -> isChunk(pos, x, z))
                 || settings().processors().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || settings().smelters().stream().anyMatch(pos -> isChunk(pos, x, z))
                 || isChunk(settings().mealOutput(), x, z));
     }
 
@@ -504,12 +515,21 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
     }
 
     @Nullable
-    private Component chefRequirement() {
-        if (!drafting() || profession() != Profession.CHEF) return null;
-        if (settings().inputs().isEmpty()) return text("worksite.chef_input");
-        if (settings().processors().isEmpty()) return text("worksite.chef_device");
-        if (storage() == null || workplace() == null || !chunks.contains(chunkAt(storage()))
-                || !chunks.contains(chunkAt(workplace())) || !farmChunksSelected()) return text("worksite.chef_chunks");
+    private Component lifeRequirement() {
+        if (!drafting()) return null;
+        if (profession() == Profession.CHEF) {
+            if (settings().inputs().isEmpty()) return text("worksite.chef_input");
+            if (settings().processors().isEmpty()) return text("worksite.chef_device");
+            if (storage() == null || workplace() == null || !chunks.contains(chunkAt(storage()))
+                    || !chunks.contains(chunkAt(workplace())) || !farmChunksSelected()) return text("worksite.chef_chunks");
+            return null;
+        }
+        if (profession() == Profession.BLACKSMITH) {
+            if (settings().processors().isEmpty()) return text("worksite.blacksmith_anvil");
+            if (storage() == null || workplace() == null || !chunks.contains(chunkAt(storage()))
+                    || !chunks.contains(chunkAt(workplace())) || !farmChunksSelected()) return text("worksite.blacksmith_chunks");
+            return null;
+        }
         return null;
     }
 
@@ -527,6 +547,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         if (lifeSettingsSite()) {
             for (BlockPos pos : settings().inputs()) if (!chunks.contains(chunkAt(pos))) return false;
             for (BlockPos pos : settings().processors()) if (!chunks.contains(chunkAt(pos))) return false;
+            for (BlockPos pos : settings().smelters()) if (!chunks.contains(chunkAt(pos))) return false;
             if (settings().mealOutput() != null && !chunks.contains(chunkAt(settings().mealOutput()))) return false;
         }
         return true;
@@ -722,7 +743,10 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
                         position(i < positions.size() ? positions.get(i) : null)), 161, y, 169, MUTED);
             }
             if (configPage == 1) {
-                drawFitted(graphics, text("worksite.input_hint"), 158, 230, 196, MUTED);
+                drawFitted(graphics, text(siteProfession() == Profession.BLACKSMITH
+                        ? "worksite.blacksmith_input_hint" : "worksite.input_hint"), 158, 230, 196, MUTED);
+            } else if (siteProfession() == Profession.BLACKSMITH) {
+                drawFitted(graphics, text("worksite.blacksmith_anvil_hint"), 158, 230, 196, MUTED);
             } else {
                 drawFitted(graphics, Component.translatable("gui.traveler.worksite.output_position",
                         position(settings().mealOutput())), 158, 230, 196, MUTED);
@@ -742,6 +766,10 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         drawFitted(graphics, Component.translatable("gui.traveler.worksite.storage", position(storage())), 376, 144, 144, MUTED);
         drawFitted(graphics, farmSite() ? farmSize()
                 : Component.translatable("gui.traveler.worksite.workplace", position(workplace())), 376, 155, 144, MUTED);
+        if (siteProfession() == Profession.BLACKSMITH) {
+            drawFitted(graphics, Component.translatable("gui.traveler.worksite.repair_threshold",
+                    settings().repairThreshold()), 376, 166, 144, MUTED);
+        }
         if (state != null) {
             drawFitted(graphics, Component.translatable("gui.traveler.worksite.limits", state.sites().size(),
                     state.ownerLimit(), state.memberLimit()), 376, 219, 144, MUTED);
@@ -772,7 +800,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         if (ranchSite() && !validRanchRange()) {
             return text("worksite.ranch_required");
         }
-        Component missing = chefRequirement();
+        Component missing = lifeRequirement();
         if (missing != null) return missing;
         TravelerWorksites.View view = selectedView();
         if (!drafting() && view != null && !view.error().isEmpty()) {
@@ -853,11 +881,14 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
             }
             List<BlockPos> points = configPage == 1 ? settings().inputs() : settings().processors();
             int row = (y - 122) / 13;
+            boolean blacksmith = siteProfession() == Profession.BLACKSMITH;
             if (y < 226 && row < points.size() && (configPage == 1 || !ranchSite())) {
-                return Component.translatable("gui.traveler.worksite."
-                        + (configPage == 1 ? "registered_input" : "registered_processor"), position(points.get(row)));
+                String key = blacksmith ? (configPage == 1 ? "registered_material" : "registered_anvil")
+                        : (configPage == 1 ? "registered_input" : "registered_processor");
+                return Component.translatable("gui.traveler.worksite." + key, position(points.get(row)));
             }
-            return configPage == 1 ? text("worksite.input_hint")
+            return configPage == 1 ? text(blacksmith ? "worksite.blacksmith_input_hint" : "worksite.input_hint")
+                    : blacksmith ? text("worksite.blacksmith_anvil_hint")
                     : Component.translatable("gui.traveler.worksite.output_position", position(settings().mealOutput()));
         }
         if (!configuration && inside(x, y, GRID_X, GRID_Y, CELL * SIDE, CELL * SIDE)) {
@@ -886,13 +917,16 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
                         .append("\n").append(text("worksite.settings_chunks_required"));
             }
             if (lifeSettingsSite()) {
+                boolean blacksmith = siteProfession() == Profession.BLACKSMITH;
                 for (BlockPos pos : settings().inputs()) if (isChunk(pos, cx, cz)) {
                     tooltip = Component.empty().append(tooltip).append("\n")
-                            .append(Component.translatable("gui.traveler.worksite.registered_input", position(pos)));
+                            .append(Component.translatable("gui.traveler.worksite."
+                                    + (blacksmith ? "registered_material" : "registered_input"), position(pos)));
                 }
                 for (BlockPos pos : settings().processors()) if (isChunk(pos, cx, cz)) {
                     tooltip = Component.empty().append(tooltip).append("\n")
-                            .append(Component.translatable("gui.traveler.worksite.registered_processor", position(pos)));
+                            .append(Component.translatable("gui.traveler.worksite."
+                                    + (blacksmith ? "registered_anvil" : "registered_processor"), position(pos)));
                 }
                 if (settings().mealOutput() != null && !settings().mealOutput().equals(storage())
                         && isChunk(settings().mealOutput(), cx, cz)) {

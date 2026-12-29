@@ -44,7 +44,10 @@ public final class TravelerWorksiteNetwork {
             REMOVE_INPUT = 15, REMOVE_PROCESSOR = 16, CLEAR_OUTPUT = 17,
             RANCH_TOGGLE = 18, RANCH_TARGET_DOWN = 19, RANCH_TARGET_UP = 20,
             RANCH_SHEARING = 21, RANCH_EGG_COLLECTION = 22, RANCH_REFRESH = 23, RANCH_EGG_HATCHING = 24,
-            KITCHEN_OPEN = 25, ADD_COOKED_MEAL = 26, REMOVE_COOKED_MEAL = 27;
+            KITCHEN_OPEN = 25, ADD_COOKED_MEAL = 26, REMOVE_COOKED_MEAL = 27,
+            ADD_SMELT_ITEM = 28, REMOVE_SMELT_ITEM = 29,
+            REPAIR_THRESHOLD_DOWN = 30, REPAIR_THRESHOLD_UP = 31,
+            ADD_SMELTER = 32, REMOVE_SMELTER = 33;
     public static final UUID NO_TOKEN = new UUID(0L, 0L);
     public static final int MAP_SIDE = 9, MAP_CHUNK_PIXELS = 16, MAP_PIXELS = MAP_SIDE * MAP_CHUNK_PIXELS;
     private static final Map<UUID, MapRequest> MAP_REQUESTS = new HashMap<>();
@@ -94,32 +97,50 @@ public final class TravelerWorksiteNetwork {
                 return;
             }
             TravelerEntity traveler = TravelerWorksiteSetup.managed(player, payload.menuId());
-            boolean kitchenSkills = traveler == null;
-            if (kitchenSkills) {
+            boolean skillsPage = traveler == null;
+            if (skillsPage) {
                 traveler = TravelerWorksiteSetup.managed(player, payload.menuId(), 1);
-                if (traveler == null || traveler.getProgression().getProfession() != Profession.CHEF) return;
+                if (traveler == null) return;
+                Profession profession = traveler.getProgression().getProfession();
+                if (profession != Profession.CHEF && profession != Profession.BLACKSMITH) return;
             }
             int action = payload.action();
             boolean chef = traveler.getProgression().getProfession() == Profession.CHEF;
+            boolean blacksmith = traveler.getProgression().getProfession() == Profession.BLACKSMITH;
             boolean mealSetting = action == ADD_COOKED_MEAL || action == REMOVE_COOKED_MEAL;
-            if (mealSetting && !kitchenSkills) return;
-            boolean kitchenSetting = mealSetting || action == ADD_INPUT || action == ADD_PROCESSOR || action == SELECT_OUTPUT
-                    || action == REMOVE_INPUT || action == REMOVE_PROCESSOR || action == CLEAR_OUTPUT;
-            if (kitchenSkills ? action != REFRESH && action != EDIT && action != CANCEL && !kitchenSetting
-                    : chef && kitchenSetting) return;
+            if (mealSetting && (!skillsPage || !chef)) return;
+            boolean smeltItemSetting = action == ADD_SMELT_ITEM || action == REMOVE_SMELT_ITEM;
+            if (smeltItemSetting && (!skillsPage || !blacksmith)) return;
+            boolean equipmentSetting = action == ADD_INPUT || action == ADD_PROCESSOR
+                    || action == REMOVE_INPUT || action == REMOVE_PROCESSOR;
+            boolean smelterSetting = action == ADD_SMELTER || action == REMOVE_SMELTER;
+            if (smelterSetting && !blacksmith) return;
+            boolean thresholdSetting = action == REPAIR_THRESHOLD_DOWN || action == REPAIR_THRESHOLD_UP;
+            if (thresholdSetting && !blacksmith) return;
+            boolean kitchenSetting = mealSetting || equipmentSetting || smelterSetting
+                    || action == SELECT_OUTPUT || action == CLEAR_OUTPUT;
+            boolean itemSetting = mealSetting || smeltItemSetting;
+            if (skillsPage) {
+                if (action != REFRESH && action != EDIT && action != CANCEL
+                        && !(action == SAVE && (chef || blacksmith))
+                        && !(chef && kitchenSetting)
+                        && !(blacksmith && (equipmentSetting || smelterSetting || thresholdSetting || smeltItemSetting))) return;
+            } else if (chef && kitchenSetting) {
+                return;
+            }
             var sites = TravelerWorksites.get(player.serverLevel());
             TravelerWorksites.View view = payload.site() == null ? null : sites.views(player).stream()
                     .filter(site -> site.id().equals(payload.site())).findFirst().orElse(null);
             var activeDraft = TravelerWorksiteSetup.current(player, traveler);
-            if (action == SAVE || action == CANCEL || action == RESELECT || mealSetting
-                    || action >= ADD_INPUT && action <= CLEAR_OUTPUT
+            if (action == SAVE || action == CANCEL || action == RESELECT || itemSetting
+                    || thresholdSetting || smelterSetting || action >= ADD_INPUT && action <= CLEAR_OUTPUT
                     || action == KITCHEN_OPEN && activeDraft != null) {
                 if (activeDraft == null || !activeDraft.token.equals(payload.token())
-                        || mealSetting && !java.util.Objects.equals(activeDraft.site, payload.site())) {
+                        || itemSetting && !java.util.Objects.equals(activeDraft.site, payload.site())) {
                     send(player, traveler, payload.menuId(), "expired");
                     return;
                 }
-                if (!kitchenSkills) {
+                if (!skillsPage) {
                     activeDraft.chunks.clear();
                     activeDraft.chunks.addAll(payload.chunks());
                 }
@@ -134,12 +155,12 @@ public final class TravelerWorksiteNetwork {
                 case BEGIN -> result = TravelerWorksiteSetup.begin(player, traveler,
                         Profession.fromId(payload.profession()), null);
                 case EDIT -> {
-                    var bound = kitchenSkills ? TravelerWorksites.view(traveler) : null;
-                    if (view == null || kitchenSkills && (activeDraft != null || bound == null || !bound.id().equals(view.id()))) {
+                    var bound = skillsPage ? TravelerWorksites.view(traveler) : null;
+                    if (view == null || skillsPage && (activeDraft != null || bound == null || !bound.id().equals(view.id()))) {
                         result = "invalid";
                     } else {
                         result = TravelerWorksiteSetup.begin(player, traveler, Profession.fromId(view.profession()), view);
-                        if (result.isEmpty() && chef && !kitchenSkills) {
+                        if (result.isEmpty() && chef && !skillsPage) {
                             ((TravelerMenu) player.containerMenu).changeView(player, 1, false, 0, false);
                         }
                     }
@@ -150,9 +171,14 @@ public final class TravelerWorksiteNetwork {
                             || draft.storage == null || draft.workplace == null) {
                         result = "expired";
                     } else {
+                        var saveChunks = new LinkedHashSet<>(payload.chunks());
+                        if (skillsPage) {
+                            saveChunks.clear();
+                            saveChunks.addAll(draft.chunks);
+                        }
                         result = sites.register(player, traveler, draft.site, draft.profession,
                                 draft.storage, draft.workplace, draft.farmMin, draft.farmMax, draft.settings,
-                                new LinkedHashSet<>(payload.chunks()));
+                                saveChunks);
                         if (result.isEmpty()) {
                             TravelerWorksiteSetup.cancel(player);
                         }
@@ -168,15 +194,18 @@ public final class TravelerWorksiteNetwork {
                 case ADD_COOKED_MEAL, REMOVE_COOKED_MEAL ->
                     result = payload.meal() == null ? "cooked_meal_invalid"
                             : TravelerWorksiteSetup.configureCookedMeal(player, traveler, action == ADD_COOKED_MEAL, payload.meal());
+                case ADD_SMELT_ITEM, REMOVE_SMELT_ITEM ->
+                    result = payload.meal() == null ? "smelt_item_invalid"
+                            : TravelerWorksiteSetup.configureSmeltItem(player, traveler, action == ADD_SMELT_ITEM, payload.meal());
                 case ADD_INPUT, ADD_PROCESSOR, SELECT_OUTPUT, SELECT_RANCH, REMOVE_INPUT, REMOVE_PROCESSOR,
-                        CLEAR_OUTPUT ->
+                        CLEAR_OUTPUT, REPAIR_THRESHOLD_DOWN, REPAIR_THRESHOLD_UP, ADD_SMELTER, REMOVE_SMELTER ->
                     result = TravelerWorksiteSetup.configure(player, traveler, payload.action(), payload.index());
                 default -> result = "invalid";
             }
             if (!result.isEmpty()) {
                 player.displayClientMessage(Component.translatable("message.traveler.worksite." + result), true);
             }
-            if (TravelerWorksiteSetup.managed(player, payload.menuId(), kitchenSkills ? 1 : 3) != null) {
+            if (TravelerWorksiteSetup.managed(player, payload.menuId(), skillsPage ? 1 : 3) != null) {
                 send(player, traveler, payload.menuId(), result);
             }
         }));
@@ -332,6 +361,11 @@ public final class TravelerWorksiteNetwork {
                 site, token, Profession.CHEF.id(), List.of(), -1, meal));
     }
 
+    public static void requestSmeltItem(int menuId, @Nullable UUID site, UUID token, ResourceLocation item, boolean add) {
+        PacketDistributor.sendToServer(new Action(menuId, add ? ADD_SMELT_ITEM : REMOVE_SMELT_ITEM,
+                site, token, Profession.BLACKSMITH.id(), List.of(), -1, item));
+    }
+
     private static void writeUuid(RegistryFriendlyByteBuf buffer, @Nullable UUID value) {
         buffer.writeBoolean(value != null);
         if (value != null) buffer.writeUUID(value);
@@ -395,6 +429,10 @@ public final class TravelerWorksiteNetwork {
         buffer.writeBoolean(settings.eggHatching());
         buffer.writeVarInt(settings.cookedMeals().size());
         for (ResourceLocation meal : settings.cookedMeals()) buffer.writeResourceLocation(meal);
+        buffer.writeVarInt(settings.repairThreshold());
+        writePositions(buffer, settings.smelters());
+        buffer.writeVarInt(settings.smeltItems().size());
+        for (ResourceLocation item : settings.smeltItems()) buffer.writeResourceLocation(item);
     }
 
     private static List<ResourceLocation> readCookedMeals(RegistryFriendlyByteBuf buffer) {
@@ -420,10 +458,32 @@ public final class TravelerWorksiteNetwork {
                     || target > TravelerWorksiteSettings.MAX_ANIMALS) throw new DecoderException("Invalid animal rule");
             rules.add(new TravelerWorksiteSettings.AnimalRule(animal, enabled, target));
         }
-        return new TravelerWorksiteSettings(min, max, rules,
-                readPositions(buffer, TravelerWorksiteSettings.MAX_INPUTS),
-                readPositions(buffer, TravelerWorksiteSettings.MAX_PROCESSORS), readPos(buffer),
-                buffer.readBoolean(), buffer.readBoolean(), buffer.readBoolean(), readCookedMeals(buffer));
+        List<BlockPos> inputs = readPositions(buffer, TravelerWorksiteSettings.MAX_INPUTS);
+        List<BlockPos> processors = readPositions(buffer, TravelerWorksiteSettings.MAX_PROCESSORS);
+        BlockPos mealOutput = readPos(buffer);
+        boolean shearing = buffer.readBoolean();
+        boolean eggCollection = buffer.readBoolean();
+        boolean eggHatching = buffer.readBoolean();
+        List<ResourceLocation> cookedMeals = readCookedMeals(buffer);
+        int repairThreshold = buffer.readVarInt();
+        if (repairThreshold < TravelerWorksiteSettings.MIN_REPAIR_THRESHOLD
+                || repairThreshold > TravelerWorksiteSettings.MAX_REPAIR_THRESHOLD) {
+            throw new DecoderException("Invalid repair threshold");
+        }
+        List<BlockPos> smelters = readPositions(buffer, TravelerWorksiteSettings.MAX_SMELTERS);
+        List<ResourceLocation> smeltItems = readSmeltItems(buffer);
+        return new TravelerWorksiteSettings(min, max, rules, inputs, processors, mealOutput,
+                shearing, eggCollection, eggHatching, cookedMeals, repairThreshold, smelters, smeltItems);
+    }
+
+    private static List<ResourceLocation> readSmeltItems(RegistryFriendlyByteBuf buffer) {
+        int count = buffer.readVarInt();
+        if (count < 0 || count > TravelerWorksiteSettings.MAX_SMELT_ITEMS) {
+            throw new DecoderException("Invalid smelt item count");
+        }
+        List<ResourceLocation> items = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) items.add(buffer.readResourceLocation());
+        return items;
     }
 
     private static byte[] readMapFlags(RegistryFriendlyByteBuf buffer) {

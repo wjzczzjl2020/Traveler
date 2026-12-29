@@ -76,8 +76,15 @@ public final class TravelerLeisure extends Goal {
             return null;
         }
         Binding binding = TravelerChairBindings.get(level).getForCharacter(traveler.getCharacterId().orElseThrow());
-        return binding != null && binding.entityId().equals(traveler.getUUID())
-                && traveler.ownerId().filter(binding.ownerId()::equals).isPresent() ? binding : null;
+        if (binding == null || !binding.entityId().equals(traveler.getUUID())
+                || traveler.ownerId().filter(binding.ownerId()::equals).isEmpty()) return null;
+        if (binding.chair().dimension().equals(level.dimension())
+                && TravelerBedBindings.isLoaded(level, binding.chair().pos())
+                && !binding.chair().pos().equals(HighbackChairBlock.basePos(level, binding.chair().pos()))) {
+            TravelerChairBindings.get(level).unbind(binding);
+            return null;
+        }
+        return binding;
     }
 
     public BindingResult bind(ServerPlayer player, BlockPos clickedPos) {
@@ -237,23 +244,27 @@ public final class TravelerLeisure extends Goal {
         BlockState state = level.getBlockState(base);
         Direction facing = state.getBlock() instanceof HighbackChairBlock
                 ? state.getValue(HighbackChairBlock.FACING) : Direction.NORTH;
-        for (Direction dir : new Direction[] {facing, facing.getClockWise(), facing.getCounterClockWise(),
-                facing.getOpposite()}) {
-            BlockPos candidate = base.relative(dir);
-            Vec3 center = Vec3.atBottomCenterOf(candidate);
-            if (!traveler.getMovement().isWithinSleepBoundary(center)
-                    || !loadedArea(level, candidate, candidate.above())) {
-                continue;
+        Direction[] order = {facing, facing.getClockWise(), facing.getCounterClockWise(), facing.getOpposite()};
+        for (int radius = 1; radius <= 2; radius++) {
+            for (int dy = 0; dy <= 1; dy++) {
+                for (Direction dir : order) {
+                    BlockPos candidate = base.offset(dir.getStepX() * radius, dy, dir.getStepZ() * radius);
+                    Vec3 center = Vec3.atBottomCenterOf(candidate);
+                    if (!traveler.getMovement().isWithinSleepBoundary(center)
+                            || !loadedArea(level, candidate.below(), candidate.above())) {
+                        continue;
+                    }
+                    if (!level.getBlockState(candidate).isAir() || !level.getBlockState(candidate.above()).isAir()
+                            || !TravelerRevival.isSafePosition(traveler, candidate)) {
+                        continue;
+                    }
+                    traveler.setPos(center.x, center.y, center.z);
+                    traveler.setDeltaMovement(Vec3.ZERO);
+                    traveler.fallDistance = 0.0F;
+                    traveler.getNavigation().stop();
+                    return;
+                }
             }
-            if (!level.getBlockState(candidate).isAir() || !level.getBlockState(candidate.above()).isAir()
-                    || !TravelerRevival.isSafePosition(traveler, candidate)) {
-                continue;
-            }
-            traveler.setPos(center.x, center.y, center.z);
-            traveler.setDeltaMovement(Vec3.ZERO);
-            traveler.fallDistance = 0.0F;
-            traveler.getNavigation().stop();
-            return;
         }
     }
 

@@ -2,6 +2,7 @@ package com.traveler.entity;
 
 import com.traveler.worksite.TravelerCooking;
 import com.traveler.worksite.TravelerRanching;
+import com.traveler.worksite.TravelerSmithing;
 import com.traveler.worksite.TravelerWorkAction;
 import com.traveler.worksite.TravelerWorkInventory;
 import com.traveler.worksite.TravelerWorkScheduler;
@@ -38,12 +39,17 @@ public final class TravelerWork extends Goal {
         LIFE_SETUP, LIFE_UNAVAILABLE, RANCH_SCANNING, RANCH_LIMIT, RANCH_BREEDING,
         RANCH_CULLING, RANCH_PICKUP, RANCH_NO_FOOD, RANCH_SHEARING, RANCH_HATCHING, RANCH_BLOCKED,
         CHEF_NO_RECIPE, CHEF_TAKING, CHEF_CRAFTING, CHEF_LOADING, CHEF_COLLECTING,
-        CHEF_NO_INGREDIENTS, CHEF_NO_FUEL, CHEF_FURNACE_BUSY, CHEF_RECHECK, CHEF_RETURNING, CHEF_REMAINDER_FULL
+        CHEF_NO_INGREDIENTS, CHEF_NO_FUEL, CHEF_FURNACE_BUSY, CHEF_RECHECK, CHEF_RETURNING, CHEF_REMAINDER_FULL,
+        SMITH_NO_REPAIR, SMITH_NO_MATERIALS, SMITH_TAKING, SMITH_WORKING, SMITH_RECHECK, SMITH_RETURNING,
+        SMITH_STORAGE_FULL, SMITH_NO_HAMMER,
+        SMITH_SMELT_WAITING, SMITH_NO_SMELT_INPUT, SMITH_NO_FUEL, SMITH_FURNACE_BUSY,
+        SMITH_SMELT_STORAGE_FULL, SMITH_SMELT_TAKING, SMITH_SMELT_WORKING
     }
 
     private final TravelerEntity traveler;
     private final TravelerWorkInventory inventory;
     private final TravelerCooking cooking;
+    private final TravelerSmithing smithing;
     private static final long TARGET_DEFER_TICKS = 200L;
     private final Map<TravelerWorkTasks.Target, Long> deferredTargets = new HashMap<>();
     private Status status = Status.INACTIVE;
@@ -74,6 +80,7 @@ public final class TravelerWork extends Goal {
         this.traveler = traveler;
         inventory = new TravelerWorkInventory(traveler);
         cooking = new TravelerCooking(traveler, inventory);
+        smithing = new TravelerSmithing(traveler, inventory);
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
@@ -81,10 +88,16 @@ public final class TravelerWork extends Goal {
         return inventory;
     }
 
+    /** 铁匠当前计划、搬运位或待回箱物品中是否持有匹配工单签名的装备。 */
+    public boolean smithingHolds(ServerLevel level, String signature) {
+        return smithing.holdsSignature(level, signature);
+    }
+
     public CompoundTag save() {
         CompoundTag tag = new CompoundTag();
         tag.put("Inventory", inventory.save());
         tag.put("Cooking", cooking.save());
+        tag.put("Smithing", smithing.save());
         tag.putInt("RetryTicks", retryTicks);
         tag.putBoolean("ReturningCargo", returningCargo);
         tag.putBoolean("ReturningToWork", returningToWork || traveler.isSleeping()
@@ -105,9 +118,11 @@ public final class TravelerWork extends Goal {
 
     public void load(CompoundTag tag) {
         cooking.interrupt();
+        smithing.interrupt();
         deferredTargets.clear();
         inventory.load(tag.getCompound("Inventory"));
         cooking.load(tag.getCompound("Cooking"));
+        smithing.load(tag.getCompound("Smithing"));
         retryTicks = Math.clamp(tag.getInt("RetryTicks"), 0, 200);
         returningCargo = tag.getBoolean("ReturningCargo");
         returningToWork = tag.getBoolean("ReturningToWork");
@@ -140,7 +155,8 @@ public final class TravelerWork extends Goal {
 
     private boolean lifeSetupProfession() {
         var profession = traveler.getProgression().getProfession();
-        return profession == TravelerProgression.Profession.RANCHER || profession == TravelerProgression.Profession.CHEF;
+        return profession == TravelerProgression.Profession.RANCHER || profession == TravelerProgression.Profession.CHEF
+                || profession == TravelerProgression.Profession.BLACKSMITH;
     }
 
     private boolean farmer() {
@@ -164,7 +180,8 @@ public final class TravelerWork extends Goal {
     }
 
     private boolean hasTask() {
-        return target != null || cooking.hasTask() || traveler.level() instanceof ServerLevel
+        return target != null || cooking.hasTask() || smithing.hasTask()
+                || traveler.level() instanceof ServerLevel
                 && (ranching().has(traveler) || ranching().requested(traveler));
     }
 
@@ -264,6 +281,7 @@ public final class TravelerWork extends Goal {
         generation++;
         TravelerWorkScheduler.cancel(traveler);
         cooking.interrupt();
+        smithing.interrupt();
         deferredTargets.clear();
         if (target != null) {
             TravelerWorkAction action = TravelerWorkAction.get(target.kind());
@@ -329,7 +347,7 @@ public final class TravelerWork extends Goal {
         }
         if (night()) {
             if (isEveningDeliveryPending()) {
-                if (target != null || cooking.hasTask()) releaseTask();
+                if (target != null || cooking.hasTask() || smithing.hasTask()) releaseTask();
                 returningCargo = true;
                 tickStorage();
                 if (!inventory.hasCargo()) {
@@ -353,6 +371,10 @@ public final class TravelerWork extends Goal {
                 returningToWork = false;
             }
             cooking.tick(this::approachWorkBlock, this::waitFor);
+            return;
+        }
+        if (traveler.getProgression().getProfession() == TravelerProgression.Profession.BLACKSMITH) {
+            tickBlacksmith();
             return;
         }
         if (returningToWork) {
@@ -434,6 +456,14 @@ public final class TravelerWork extends Goal {
             return;
         }
         if (!atTarget(action, target)) {
+            if (lumberjack() && com.traveler.worksite.TravelerTrees.KIND.equals(target.kind())
+                    && com.traveler.worksite.TravelerTrees.clearBlockingLeaves(traveler)) {
+                traveler.getNavigation().stop();
+                destination = null;
+                repathTicks = 0;
+                status = Status.TREE_LEAVES;
+                return;
+            }
             // Walking towards a target that the reach check keeps rejecting would otherwise loop
             // forever: the lumberjack shuffles around the trunk, progress resets stalledTicks, and
             // the worker never chops. Give up on this stand after a bounded wait.
@@ -561,6 +591,15 @@ public final class TravelerWork extends Goal {
         actionTicks = 0;
         generation++;
         status = Status.WAITING;
+    }
+
+    private void tickBlacksmith() {
+        if (retryTicks > 0) return;
+        if (returningToWork) {
+            if (!idleAtWorkplace(Status.WAITING)) return;
+            returningToWork = false;
+        }
+        smithing.tick(this::approachWorkBlock, this::waitFor);
     }
 
     private void tickRanch() {
@@ -944,6 +983,10 @@ public final class TravelerWork extends Goal {
             cooking.interrupt();
             generation++;
         }
+        if (smithing.hasTask()) {
+            smithing.interrupt();
+            generation++;
+        }
         if (traveler.level() instanceof ServerLevel
                 && (ranching().has(traveler) || ranching().requested(traveler))) {
             ranching().release(traveler);
@@ -1201,7 +1244,19 @@ public final class TravelerWork extends Goal {
                 }
                 return;
             }
-            Path path = createReachPath(pathGoal, range, ranchTarget, requireLineOfSight);
+            boolean leafPassage = lumberjack() && target != null
+                    && com.traveler.worksite.TravelerTrees.KIND.equals(target.kind());
+            if (navigation instanceof TravelerWorkNavigation leafNavigation) {
+                leafNavigation.setLeafPassage(leafPassage, traveler);
+            }
+            Path path;
+            try {
+                path = createReachPath(pathGoal, range, ranchTarget, requireLineOfSight);
+            } finally {
+                if (navigation instanceof TravelerWorkNavigation leafNavigation) {
+                    leafNavigation.setLeafPassage(false, null);
+                }
+            }
             if (path == null) {
                 failPath();
                 return;
@@ -1277,6 +1332,7 @@ public final class TravelerWork extends Goal {
 
     private void failPath() {
         if (status == Status.CHEF_RETURNING && destination != null) cooking.skipBlockedReturn(destination);
+        if (status == Status.SMITH_RETURNING && destination != null) smithing.skipBlockedReturn(destination);
         if (traveler.level() instanceof ServerLevel && target != null && status != Status.RETURNING_STORAGE) {
             deferTarget(target);
         }

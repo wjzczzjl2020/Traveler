@@ -26,6 +26,7 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -48,10 +49,14 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class TravelerWorksites extends SavedData {
     private static final String DATA_NAME = "traveler_worksites";
-    private static final int DATA_VERSION = 7;
+    private static final int DATA_VERSION = 9;
     private static final int RANCH_TARGET_VERSION = 6;
     private static final int SETUP_RADIUS = 4;
     private static final Factory<TravelerWorksites> FACTORY = new Factory<>(TravelerWorksites::new, TravelerWorksites::load);
+
+    private static final int MAX_REPAIR_ORDERS = 64;
+
+    public record RepairOrder(UUID id, UUID site, UUID customer, String signature, String origin, boolean fixed) { }
 
     public record View(UUID id, String profession, ResourceLocation dimension, BlockPos storage, BlockPos workplace,
             List<Long> chunks, int members, int workingMembers, String error,
@@ -78,6 +83,7 @@ public final class TravelerWorksites extends SavedData {
         private final UUID owner;
         private final String profession;
         private final ResourceKey<Level> dimension;
+        private final long establishedAt;
         private BlockPos storage;
         private BlockPos workplace;
         @Nullable private BlockPos farmMin;
@@ -86,13 +92,15 @@ public final class TravelerWorksites extends SavedData {
         private boolean settingsInvalid;
         private final LinkedHashSet<Long> chunks;
         private final Map<UUID, Member> members = new LinkedHashMap<>();
+        private final List<RepairOrder> repairOrders = new ArrayList<>();
 
         private Worksite(UUID id, UUID owner, String profession, ResourceKey<Level> dimension,
-                BlockPos storage, BlockPos workplace, Set<Long> chunks) {
+                BlockPos storage, BlockPos workplace, Set<Long> chunks, long establishedAt) {
             this.id = id;
             this.owner = owner;
             this.profession = profession;
             this.dimension = dimension;
+            this.establishedAt = Math.max(0L, establishedAt);
             this.storage = storage.immutable();
             this.workplace = workplace.immutable();
             this.chunks = new LinkedHashSet<>(chunks);
@@ -175,6 +183,146 @@ public final class TravelerWorksites extends SavedData {
         return site == null ? List.of() : List.copyOf(site.chunks);
     }
 
+    public List<RepairOrder> repairOrdersFor(UUID customer) {
+        List<RepairOrder> result = new ArrayList<>();
+        for (Worksite site : worksites.values()) {
+            if (!site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())) continue;
+            for (RepairOrder order : site.repairOrders) {
+                if (order.customer().equals(customer)) result.add(order);
+            }
+        }
+        return result;
+    }
+
+    public boolean canAddRepairOrders(UUID siteId, int count) {
+        Worksite site = worksites.get(siteId);
+        return site != null && site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())
+                && site.repairOrders.size() + Math.max(0, count) <= MAX_REPAIR_ORDERS;
+    }
+
+    public void addRepairOrder(UUID siteId, UUID customer, String signature, String origin) {
+        Worksite site = worksites.get(siteId);
+        if (site == null || !site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())
+                || signature.isEmpty() || signature.length() > 4096 || !validRepairOrigin(origin)
+                || site.repairOrders.size() >= MAX_REPAIR_ORDERS) return;
+        site.repairOrders.add(new RepairOrder(UUID.randomUUID(), site.id, customer, signature, origin, false));
+        setDirty();
+    }
+
+    public void markRepairFixed(UUID siteId, String signature) {
+        Worksite site = worksites.get(siteId);
+        if (site == null || signature == null || signature.isEmpty()) return;
+        for (int i = 0; i < site.repairOrders.size(); i++) {
+            RepairOrder order = site.repairOrders.get(i);
+            if (!order.fixed() && order.signature().equals(signature)) {
+                site.repairOrders.set(i, new RepairOrder(order.id(), order.site(), order.customer(),
+                        order.signature(), order.origin(), true));
+                setDirty();
+                return;
+            }
+        }
+    }
+
+    public void removeRepairOrder(UUID siteId, UUID orderId) {
+        Worksite site = worksites.get(siteId);
+        if (site != null && site.repairOrders.removeIf(order -> order.id().equals(orderId))) {
+            setDirty();
+        }
+    }
+
+    public void removeRepairOrdersForCustomer(UUID customer) {
+        boolean changed = false;
+        for (Worksite site : worksites.values()) {
+            changed |= site.repairOrders.removeIf(order -> order.customer().equals(customer));
+        }
+        if (changed) setDirty();
+    }
+
+    public static void removeOrdersForCustomer(ServerLevel level, UUID customer) {
+        get(level).removeRepairOrdersForCustomer(customer);
+    }
+
+    private static boolean validRepairOrigin(String origin) {
+        if ("SUPPLIES".equals(origin)) return true;
+        for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) {
+            if (slot.name().equals(origin)) return true;
+        }
+        return false;
+    }
+
+    /** 返回铁匠铺视图；不要求配置有效，调用方自行检查 error。 */
+    @Nullable
+    public View blacksmithSite(UUID siteId, @Nullable UUID owner, ServerLevel level) {
+        Worksite site = siteId == null ? null : worksites.get(siteId);
+        if (site == null || !site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())
+                || !site.dimension.equals(level.dimension())
+                || owner != null && !site.owner.equals(owner)) return null;
+        return view(site, level);
+    }
+
+    public List<View> blacksmithViews(UUID owner, ServerLevel level) {
+        List<View> result = new ArrayList<>();
+        for (Worksite site : worksites.values()) {
+            if (!site.owner.equals(owner) || !site.dimension.equals(level.dimension())
+                    || !site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())) continue;
+            View view = view(site, level);
+            if (!view.error().isEmpty() || !hasLiveBlacksmith(site, level)) continue;
+            result.add(view);
+        }
+        return result;
+    }
+
+    public boolean hasLiveBlacksmith(UUID siteId, ServerLevel level) {
+        Worksite site = worksites.get(siteId);
+        return site != null && site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())
+                && hasLiveBlacksmith(site, level);
+    }
+
+    private static boolean hasLiveBlacksmith(Worksite site, ServerLevel level) {
+        for (Member member : site.members.values()) {
+            Entity entity = level.getEntity(member.entity);
+            if (entity instanceof TravelerEntity traveler && traveler.isAlive() && !traveler.isRemoved()
+                    && traveler.level() == level
+                    && traveler.getProgression().getProfession() == TravelerProgression.Profession.BLACKSMITH) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 铁匠铺箱内是否有铁匠正在处理（计划、搬运位或待回箱）该签名的装备。 */
+    public boolean repairInFlight(UUID siteId, ServerLevel level, String signature) {
+        Worksite site = worksites.get(siteId);
+        if (site == null || signature == null || signature.isEmpty()) return false;
+        for (Member member : site.members.values()) {
+            Entity entity = level.getEntity(member.entity);
+            if (entity instanceof TravelerEntity traveler && traveler.isAlive() && !traveler.isRemoved()
+                    && traveler.level() == level
+                    && traveler.getProgression().getProfession() == TravelerProgression.Profession.BLACKSMITH
+                    && traveler.getWork().smithingHolds(level, signature)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean sitePointLoaded(ServerLevel level, UUID siteId, BlockPos pos) {
+        Worksite site = worksites.get(siteId);
+        return site != null && site.dimension.equals(level.dimension())
+                && site.chunks.contains(chunkAt(pos)) && isEntityTicking(level, chunkAt(pos))
+                && !level.isOutsideBuildHeight(pos) && level.getWorldBorder().isWithinBounds(pos);
+    }
+
+    @Nullable
+    public static Container repairContainer(ServerLevel level, UUID siteId, BlockPos pos) {
+        TravelerWorksites data = get(level);
+        Worksite site = siteId == null ? null : data.worksites.get(siteId);
+        if (site == null || !site.dimension.equals(level.dimension())
+                || !site.chunks.contains(chunkAt(pos))) return null;
+        return TravelerWorkInventory.containerAt(level, pos,
+                point -> site.chunks.contains(chunkAt(point)) && isEntityTicking(level, chunkAt(point)));
+    }
+
     List<UUID> lumberSites(ResourceLocation dimension, BlockPos pos) {
         return worksites.values().stream().filter(site -> site.dimension.location().equals(dimension)
                 && site.profession.equals(TravelerProgression.Profession.LUMBERJACK.id())
@@ -187,6 +335,12 @@ public final class TravelerWorksites extends SavedData {
         return site != null && site.profession.equals(TravelerProgression.Profession.LUMBERJACK.id())
                 && site.dimension.location().equals(dimension)
                 && site.chunks.contains(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+    }
+
+    /** 工作区建立时的世界游戏时间，用于只采伐建立之后成长的树。 */
+    long establishedAt(UUID id) {
+        Worksite site = worksites.get(id);
+        return site == null ? Long.MAX_VALUE : site.establishedAt;
     }
 
     public TravelerRanching ranching() {
@@ -206,7 +360,9 @@ public final class TravelerWorksites extends SavedData {
                 && (!site.profession.equals(TravelerProgression.Profession.FISHER.id())
                     || site.workplace.equals(pos))
                 && (!site.profession.equals(TravelerProgression.Profession.CHEF.id())
-                    || site.settings.processors().contains(pos));
+                    || site.settings.processors().contains(pos))
+                && (!site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())
+                    || site.settings.processors().contains(pos) || site.settings.smelters().contains(pos));
     }
 
     public List<View> views(ServerPlayer player) {
@@ -243,7 +399,8 @@ public final class TravelerWorksites extends SavedData {
                 chunks, site.members.size(), site.workingMembers(),
                 site.settingsInvalid ? "life_settings" : "", site.farmMin, site.farmMax, site.settings);
         if (result.error().isEmpty() && lifeSettings(site.profession)) {
-            String error = level == null ? "invalid_dimension" : settingsError(level, result);
+            String error = level == null ? "invalid_dimension"
+                    : settingsError(level, result, site.owner, site.id);
             if (!error.isEmpty()) {
                 result = new View(result.id(), result.profession(), result.dimension(), result.storage(), result.workplace(),
                         result.chunks(), result.members(), result.workingMembers(), error,
@@ -277,7 +434,8 @@ public final class TravelerWorksites extends SavedData {
         if (site != null && profession == TravelerProgression.Profession.RANCHER) {
             settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), site.settings.animals(),
                     settings.inputs(), settings.processors(), settings.mealOutput(), site.settings.shearing(),
-                    site.settings.eggCollection(), site.settings.eggHatching(), site.settings.cookedMeals());
+                    site.settings.eggCollection(), site.settings.eggHatching(), site.settings.cookedMeals(),
+                    settings.repairThreshold(), settings.smelters(), settings.smeltItems());
         }
         settings = normalizeChefSettings(profession.id(), storage, settings);
         if (chunks.isEmpty() || chunks.size() > TravelerConfig.WORKSITE_CHUNK_LIMIT.get()) {
@@ -320,12 +478,20 @@ public final class TravelerWorksites extends SavedData {
                     || !TravelerWorksiteSettings.cookingChoices(traveler).containsAll(settings.cookedMeals()))) {
                 return "cooked_meal_invalid";
             }
+            if (profession == TravelerProgression.Profession.BLACKSMITH && !settings.smeltItems().isEmpty()) {
+                if (!TravelerWorksiteSettings.smeltingChoices(traveler).containsAll(settings.smeltItems())) {
+                    return "smelt_item_invalid";
+                }
+                if (TravelerWorksiteSettings.smeltChainConflict(level.getRecipeManager(),
+                        traveler.registryAccess(), settings.smeltItems())) return "smelt_chain";
+            }
             for (BlockPos point : settingPoints(settings)) {
                 if (!validPoint(level, player, point)) return "point_unavailable";
             }
-            View proposed = new View(UUID.randomUUID(), profession.id(), level.dimension().location(), storage, workplace,
-                    List.copyOf(chunks), 0, 0, "", farmMin, farmMax, settings);
-            settingsProblem = settingsError(level, proposed);
+            View proposed = new View(site == null ? UUID.randomUUID() : site.id, profession.id(),
+                    level.dimension().location(), storage, workplace, List.copyOf(chunks), 0, 0, "",
+                    farmMin, farmMax, settings);
+            settingsProblem = settingsError(level, proposed, player.getUUID(), site == null ? null : site.id);
             if (!settingsProblem.isEmpty()) return settingsProblem;
             Predicate<BlockPos> allowed = point -> chunks.contains(chunkAt(point)) && validPoint(level, player, point);
             for (BlockPos point : containerPoints(storage, settings)) {
@@ -354,7 +520,7 @@ public final class TravelerWorksites extends SavedData {
         }
         if (site == null) {
             site = new Worksite(siteId == null ? UUID.randomUUID() : siteId, player.getUUID(), profession.id(),
-                    level.dimension(), storage, workplace, chunks);
+                    level.dimension(), storage, workplace, chunks, level.getGameTime());
             worksites.put(site.id, site);
         } else {
             site.storage = storage.immutable();
@@ -445,7 +611,7 @@ public final class TravelerWorksites extends SavedData {
         }
         site.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), rules,
                 settings.inputs(), settings.processors(), settings.mealOutput(), shearing, eggCollection, eggHatching,
-                settings.cookedMeals());
+                settings.cookedMeals(), settings.repairThreshold(), settings.smelters(), settings.smeltItems());
         for (Member worker : site.members.values()) {
             TravelerEntity loaded = findLoaded(player.server, worker.entity);
             if (loaded != null) {
@@ -473,6 +639,7 @@ public final class TravelerWorksites extends SavedData {
         traveler.getWork().getInventory().clearReservations();
         tasks.releaseCharacter(character);
         ranching.releaseCharacter(character);
+        removeRepairOrdersForCustomer(character);
         site.members.remove(character);
         memberWorksites.remove(character);
         setDirty();
@@ -553,11 +720,13 @@ public final class TravelerWorksites extends SavedData {
         TravelerWorksites data = get(level);
         data.tasks.release(traveler);
         data.ranching.release(traveler);
-        Worksite site = data.siteFor(traveler.getCharacterId().orElseThrow());
+        UUID character = traveler.getCharacterId().orElseThrow();
+        data.removeRepairOrdersForCustomer(character);
+        Worksite site = data.siteFor(character);
         if (site == null) {
             return;
         }
-        Member member = site.members.get(traveler.getCharacterId().orElseThrow());
+        Member member = site.members.get(character);
         if (member != null && member.working) {
             member.working = false;
             data.setDirty();
@@ -715,7 +884,7 @@ public final class TravelerWorksites extends SavedData {
     }
 
     private static boolean lifeSettings(String profession) {
-        return profession.equals("rancher") || profession.equals("chef");
+        return profession.equals("rancher") || profession.equals("chef") || profession.equals("blacksmith");
     }
 
     private static long chunkAt(BlockPos pos) {
@@ -725,6 +894,7 @@ public final class TravelerWorksites extends SavedData {
     private static List<BlockPos> settingPoints(TravelerWorksiteSettings settings) {
         List<BlockPos> points = new ArrayList<>(settings.inputs());
         points.addAll(settings.processors());
+        points.addAll(settings.smelters());
         if (settings.ranchMin() != null) points.add(settings.ranchMin());
         if (settings.ranchMax() != null) points.add(settings.ranchMax());
         if (settings.mealOutput() != null) points.add(settings.mealOutput());
@@ -766,13 +936,29 @@ public final class TravelerWorksites extends SavedData {
         }
         if (settings.inputs().size() > TravelerWorksiteSettings.MAX_INPUTS) return "input_limit";
         if (settings.processors().size() > TravelerWorksiteSettings.MAX_PROCESSORS) return "processor_limit";
+        if (settings.smelters().size() > TravelerWorksiteSettings.MAX_SMELTERS) return "smelter_limit";
+        if (settings.smeltItems().size() > TravelerWorksiteSettings.MAX_SMELT_ITEMS) return "smelt_item_limit";
         if (new HashSet<>(settings.inputs()).size() != settings.inputs().size()
                 || new HashSet<>(settings.processors()).size() != settings.processors().size()
+                || new HashSet<>(settings.smelters()).size() != settings.smelters().size()
+                || new HashSet<>(settings.smeltItems()).size() != settings.smeltItems().size()
                 || settings.inputs().stream().anyMatch(settings.processors()::contains)
+                || settings.inputs().stream().anyMatch(settings.smelters()::contains)
+                || settings.processors().stream().anyMatch(settings.smelters()::contains)
+                || settings.smelters().contains(storage)
                 || settings.mealOutput() != null && (settings.inputs().contains(settings.mealOutput())
-                        || settings.processors().contains(settings.mealOutput()))) return "container_overlap";
+                        || settings.processors().contains(settings.mealOutput())
+                        || settings.smelters().contains(settings.mealOutput()))) return "container_overlap";
         if (profession.equals("chef") && (settings.inputs().isEmpty() || settings.processors().isEmpty())) return "life_settings";
         if (profession.equals("chef") && !storage.equals(settings.mealOutput())) return "meal_output";
+        if (settings.repairThreshold() < TravelerWorksiteSettings.MIN_REPAIR_THRESHOLD
+                || settings.repairThreshold() > TravelerWorksiteSettings.MAX_REPAIR_THRESHOLD) return "life_settings";
+        if (profession.equals("blacksmith")) {
+            if (settings.processors().isEmpty() || !settings.processors().contains(workplace)
+                    || settings.mealOutput() != null) return "life_settings";
+        } else if (!settings.smelters().isEmpty() || !settings.smeltItems().isEmpty()) {
+            return "life_settings";
+        }
         if ((settings.ranchMin() == null) != (settings.ranchMax() == null)
                 || profession.equals("rancher") && settings.ranchMin() == null) return "ranch_range";
         if (!chunks.contains(chunkAt(storage)) || !chunks.contains(chunkAt(workplace))) return "life_settings";
@@ -790,6 +976,9 @@ public final class TravelerWorksites extends SavedData {
             if (!chunks.contains(chunkAt(point))) return "life_settings";
         }
         for (BlockPos point : settings.processors()) {
+            if (!chunks.contains(chunkAt(point))) return "life_settings";
+        }
+        for (BlockPos point : settings.smelters()) {
             if (!chunks.contains(chunkAt(point))) return "life_settings";
         }
         if (settings.mealOutput() != null && !chunks.contains(chunkAt(settings.mealOutput()))) return "meal_output";
@@ -811,7 +1000,7 @@ public final class TravelerWorksites extends SavedData {
         return "";
     }
 
-    public static String settingsError(ServerLevel level, View view) {
+    public static String settingsError(ServerLevel level, View view, @Nullable UUID owner, @Nullable UUID ownSiteId) {
         if (!lifeSettings(view.profession())) return "";
         if (view.error().equals("life_settings")) return "life_settings";
         if (!level.dimension().location().equals(view.dimension())) return "invalid_dimension";
@@ -820,6 +1009,7 @@ public final class TravelerWorksites extends SavedData {
         String shapeError = settingsShapeError(view.profession(), view.storage(), view.workplace(), chunks,
                 view.settings(), TravelerConfig.RANCH_VOLUME_LIMIT.get());
         if (!shapeError.isEmpty()) return shapeError;
+        if (owner != null && sharedSmelter(level, owner, ownSiteId, view)) return "smelter_shared";
         List<BlockPos> points = settingPoints(view.settings());
         points.add(view.storage());
         points.add(view.workplace());
@@ -841,11 +1031,26 @@ public final class TravelerWorksites extends SavedData {
                         || !level.getWorldBorder().isWithinBounds(partner)) return "point_unavailable";
             }
         }
+        boolean blacksmith = view.profession().equals("blacksmith");
         for (BlockPos point : view.settings().processors()) {
             BlockState state = level.getBlockState(point);
-            if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)
+            if (blacksmith) {
+                if (!state.is(BlockTags.ANVIL)) return "processor";
+            } else if (!state.is(Blocks.FURNACE) && !state.is(Blocks.SMOKER) && !state.is(Blocks.CRAFTING_TABLE)
                     && !TravelerFarmersDelight.isCookingPot(state)
                     && !TravelerFarmersDelight.isCuttingBoard(state)) return "processor";
+        }
+        if (blacksmith) {
+            for (BlockPos point : view.settings().smelters()) {
+                BlockState state = level.getBlockState(point);
+                if ((!state.is(Blocks.FURNACE) && !state.is(Blocks.BLAST_FURNACE))
+                        || !(level.getBlockEntity(point) instanceof AbstractFurnaceBlockEntity)) return "smelter";
+            }
+        }
+        Set<BlockPos> storageParts = new HashSet<>();
+        if (blacksmith && level.getBlockEntity(view.storage()) instanceof net.minecraft.world.Container) {
+            storageParts.addAll(TravelerWorkInventory.containerPositions(level, view.storage(), allowed));
+            if (storageParts.isEmpty()) return "storage";
         }
         Set<BlockPos> inputs = new HashSet<>();
         for (BlockPos point : view.settings().inputs()) {
@@ -854,6 +1059,7 @@ public final class TravelerWorksites extends SavedData {
             if (occupied.isEmpty()) return "storage";
             for (BlockPos part : occupied) {
                 if (!inputs.add(part)) return "container_overlap";
+                if (blacksmith && storageParts.contains(part)) return "container_overlap";
             }
         }
         for (BlockPos point : view.settings().processors()) {
@@ -871,6 +1077,42 @@ public final class TravelerWorksites extends SavedData {
             }
         }
         return "";
+    }
+
+    private static boolean sharedSmelter(ServerLevel level, UUID owner, @Nullable UUID ownSiteId, View view) {
+        TravelerWorksites data = get(level);
+        if (view.profession().equals(TravelerProgression.Profession.BLACKSMITH.id())) {
+            for (BlockPos point : view.settings().smelters()) {
+                if (data.smelterConflictsWithChef(owner, view.dimension(), point, ownSiteId)) return true;
+            }
+        } else if (view.profession().equals(TravelerProgression.Profession.CHEF.id())) {
+            for (BlockPos point : view.settings().processors()) {
+                if (data.smelterConflictsWithBlacksmith(owner, view.dimension(), point, ownSiteId)) return true;
+            }
+        }
+        return false;
+    }
+
+    /** 指定方块是否已被同一主人在同维度的厨师厨房登记为设备。 */
+    public boolean smelterConflictsWithChef(UUID owner, ResourceLocation dimension, BlockPos pos, @Nullable UUID ignoreSite) {
+        for (Worksite site : worksites.values()) {
+            if (site.owner.equals(owner) && !site.id.equals(ignoreSite)
+                    && site.dimension.location().equals(dimension)
+                    && site.profession.equals(TravelerProgression.Profession.CHEF.id())
+                    && site.settings.processors().contains(pos)) return true;
+        }
+        return false;
+    }
+
+    /** 指定方块是否已被同一主人其他铁匠铺登记为熔炉或高炉。 */
+    public boolean smelterConflictsWithBlacksmith(UUID owner, ResourceLocation dimension, BlockPos pos, @Nullable UUID ignoreSite) {
+        for (Worksite site : worksites.values()) {
+            if (site.owner.equals(owner) && !site.id.equals(ignoreSite)
+                    && site.dimension.location().equals(dimension)
+                    && site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())
+                    && site.settings.smelters().contains(pos)) return true;
+        }
+        return false;
     }
 
     private static boolean validPoint(ServerLevel level, ServerPlayer player, BlockPos pos) {
@@ -935,7 +1177,8 @@ public final class TravelerWorksites extends SavedData {
                 continue;
             }
             Worksite site = new Worksite(row.getUUID("Id"), row.getUUID("Owner"), row.getString("Profession"),
-                    ResourceKey.create(Registries.DIMENSION, dimension), storage.pos(), workplace.pos(), chunkSet);
+                    ResourceKey.create(Registries.DIMENSION, dimension), storage.pos(), workplace.pos(), chunkSet,
+                    row.getLong("EstablishedAt"));
             TravelerFarming.Range farm = row.contains("FarmMin", Tag.TAG_LONG) && row.contains("FarmMax", Tag.TAG_LONG)
                     && site.profession.equals(TravelerProgression.Profession.FARMER.id())
                     ? TravelerFarming.range(BlockPos.of(row.getLong("FarmMin")), BlockPos.of(row.getLong("FarmMax"))) : null;
@@ -974,7 +1217,8 @@ public final class TravelerWorksites extends SavedData {
                         if (storedPoint(top)) {
                             settings = new TravelerWorksiteSettings(settings.ranchMin(), top, settings.animals(),
                                     settings.inputs(), settings.processors(), settings.mealOutput(), settings.shearing(),
-                                    settings.eggCollection(), settings.eggHatching(), settings.cookedMeals());
+                                    settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
+                                    settings.repairThreshold(), settings.smelters(), settings.smeltItems());
                             data.setDirty();
                         }
                     }
@@ -994,6 +1238,26 @@ public final class TravelerWorksites extends SavedData {
                         && site.members.putIfAbsent(member.character, member) == null) {
                     data.memberWorksites.put(member.character, site.id);
                 }
+            }
+            ListTag orders = row.getList("RepairOrders", Tag.TAG_COMPOUND);
+            for (int orderIndex = 0; orderIndex < orders.size()
+                    && site.repairOrders.size() < MAX_REPAIR_ORDERS; orderIndex++) {
+                CompoundTag orderTag = orders.getCompound(orderIndex);
+                if (!orderTag.hasUUID("Id") || !orderTag.hasUUID("Customer")) continue;
+                String signature = orderTag.getString("Item");
+                String origin = orderTag.getString("Origin");
+                if (signature.isEmpty() || signature.length() > 4096 || !validRepairOrigin(origin)) continue;
+                UUID orderId = orderTag.getUUID("Id");
+                boolean duplicate = false;
+                for (RepairOrder order : site.repairOrders) {
+                    if (order.id().equals(orderId)) {
+                        duplicate = true;
+                        break;
+                    }
+                }
+                if (duplicate) continue;
+                site.repairOrders.add(new RepairOrder(orderId, site.id, orderTag.getUUID("Customer"),
+                        signature, origin, orderTag.getBoolean("Fixed")));
             }
             data.worksites.put(site.id, site);
         }
@@ -1059,11 +1323,39 @@ public final class TravelerWorksites extends SavedData {
                 cookedMeals.add(meal);
             }
         }
+        int repairThreshold = TravelerWorksiteSettings.DEFAULT_REPAIR_THRESHOLD;
+        if (tag.contains("RepairThreshold", Tag.TAG_INT)) {
+            repairThreshold = tag.getInt("RepairThreshold");
+            if (repairThreshold < TravelerWorksiteSettings.MIN_REPAIR_THRESHOLD
+                    || repairThreshold > TravelerWorksiteSettings.MAX_REPAIR_THRESHOLD) return null;
+        } else if (tag.contains("RepairThreshold")) {
+            return null;
+        }
+        List<BlockPos> smelters = new ArrayList<>();
+        List<ResourceLocation> smeltItems = new ArrayList<>();
+        if (version >= 9) {
+            if (tag.contains("Smelters")) {
+                if (!compoundList(tag, "Smelters", TravelerWorksiteSettings.MAX_SMELTERS)) return null;
+                List<BlockPos> points = readSettingPoints(tag.getList("Smelters", Tag.TAG_COMPOUND), dimension);
+                if (points == null) return null;
+                smelters.addAll(points);
+            }
+            if (tag.contains("SmeltItems")) {
+                if (!(tag.get("SmeltItems") instanceof ListTag items)
+                        || items.size() > TravelerWorksiteSettings.MAX_SMELT_ITEMS
+                        || !items.isEmpty() && items.getElementType() != Tag.TAG_STRING) return null;
+                for (int i = 0; i < items.size(); i++) {
+                    ResourceLocation id = ResourceLocation.tryParse(items.getString(i));
+                    if (id == null || id.getPath().isEmpty()) return null;
+                    smeltItems.add(id);
+                }
+            }
+        }
         return new TravelerWorksiteSettings(ranchMin, ranchMax, animals, inputs, processors, output,
                 !tag.contains("Shearing") || tag.getBoolean("Shearing"),
                 !tag.contains("EggCollection") || tag.getBoolean("EggCollection"),
                 tag.contains("EggHatching") ? tag.getBoolean("EggHatching") : TravelerConfig.RANCH_EGG_HATCHING.get(),
-                cookedMeals);
+                cookedMeals, repairThreshold, smelters, smeltItems);
     }
 
     private static boolean compoundList(CompoundTag tag, String key, int maximum) {
@@ -1121,6 +1413,13 @@ public final class TravelerWorksites extends SavedData {
         ListTag meals = new ListTag();
         for (ResourceLocation meal : settings.cookedMeals()) meals.add(StringTag.valueOf(meal.toString()));
         tag.put("CookedMeals", meals);
+        tag.putInt("RepairThreshold", settings.repairThreshold());
+        ListTag smelters = new ListTag();
+        for (BlockPos point : settings.smelters()) smelters.add(writePosition(dimension, point));
+        tag.put("Smelters", smelters);
+        ListTag smeltItems = new ListTag();
+        for (ResourceLocation item : settings.smeltItems()) smeltItems.add(StringTag.valueOf(item.toString()));
+        tag.put("SmeltItems", smeltItems);
         return tag;
     }
 
@@ -1158,6 +1457,7 @@ public final class TravelerWorksites extends SavedData {
             row.putString("Dimension", site.dimension.location().toString());
             row.put("Storage", writePosition(site.dimension, site.storage));
             row.put("Workplace", writePosition(site.dimension, site.workplace));
+            row.putLong("EstablishedAt", site.establishedAt);
             row.put("Settings", writeSettings(site.dimension, site.settings));
             row.putBoolean("SettingsInvalid", site.settingsInvalid);
             if (site.farmMin != null && site.farmMax != null) {
@@ -1174,6 +1474,19 @@ public final class TravelerWorksites extends SavedData {
                 members.add(memberTag);
             }
             row.put("Members", members);
+            if (!site.repairOrders.isEmpty()) {
+                ListTag orders = new ListTag();
+                for (RepairOrder order : site.repairOrders) {
+                    CompoundTag orderTag = new CompoundTag();
+                    orderTag.putUUID("Id", order.id());
+                    orderTag.putUUID("Customer", order.customer());
+                    orderTag.putString("Item", order.signature());
+                    orderTag.putString("Origin", order.origin());
+                    orderTag.putBoolean("Fixed", order.fixed());
+                    orders.add(orderTag);
+                }
+                row.put("RepairOrders", orders);
+            }
             rows.add(row);
         }
         tag.put("Worksites", rows);

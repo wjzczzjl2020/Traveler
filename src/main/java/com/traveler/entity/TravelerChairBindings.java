@@ -1,6 +1,8 @@
 package com.traveler.entity;
 
+import com.traveler.block.HighbackChairBlock;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import javax.annotation.Nullable;
@@ -11,9 +13,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class TravelerChairBindings extends SavedData {
     public record Binding(UUID characterId, UUID entityId, UUID ownerId, GlobalPos chair) {
@@ -56,6 +61,45 @@ public final class TravelerChairBindings extends SavedData {
         if (byCharacter.remove(binding.characterId(), binding)) {
             byChair.remove(binding.chair(), binding);
             setDirty();
+        }
+    }
+
+    /** 椅子方块被破坏时立即解除绑定。 */
+    public static void onBlockBreak(BlockEvent.BreakEvent event) {
+        if (event.isCanceled() || !(event.getLevel() instanceof ServerLevel level)) return;
+        BlockPos base = HighbackChairBlock.basePos(level, event.getPos());
+        if (base == null) return;
+        TravelerChairBindings data = get(level);
+        Binding binding = data.getAt(level.dimension(), base);
+        if (binding == null) return;
+        data.unbind(binding);
+        notifyCompanion(level, binding);
+    }
+
+    /** 定期检查已加载区块中的绑定椅子，椅子已不存在时自动解除绑定并让同伴离开椅子。 */
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (Math.floorMod(server.overworld().getGameTime(), 20L) != 0) return;
+        TravelerChairBindings data = get(server.overworld());
+        if (data.byCharacter.isEmpty()) return;
+        for (Binding binding : List.copyOf(data.byCharacter.values())) {
+            ServerLevel level = server.getLevel(binding.chair().dimension());
+            if (level == null) continue;
+            BlockPos base = binding.chair().pos();
+            if (!TravelerBedBindings.isLoaded(level, base)) continue;
+            if (base.equals(HighbackChairBlock.basePos(level, base))) continue;
+            data.unbind(binding);
+            notifyCompanion(level, binding);
+        }
+    }
+
+    private static void notifyCompanion(ServerLevel level, Binding binding) {
+        if (level.getEntity(binding.entityId()) instanceof TravelerEntity companion
+                && companion.getCharacterId().filter(binding.characterId()::equals).isPresent()
+                && companion.ownerId().filter(binding.ownerId()::equals).isPresent()) {
+            companion.getLeisure().onOwnerCommand();
+            companion.getNavigation().stop();
+            TravelerRoster.recordAlive(companion);
         }
     }
 

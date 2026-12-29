@@ -138,6 +138,7 @@ public final class TravelerTrees {
         private final ResourceLocation feature;
         private final Species species;
         private final int width;
+        private final long grownAt;
         private final List<Node> logs;
         private final List<Node> leaves;
         private final Set<Long> revokedLogs = new HashSet<>();
@@ -152,11 +153,13 @@ public final class TravelerTrees {
         private boolean untrusted;
         private boolean overflow;
 
-        private Tree(Key key, ResourceLocation feature, Species species, int width, List<Node> logs, List<Node> leaves) {
+        private Tree(Key key, ResourceLocation feature, Species species, int width, List<Node> logs, List<Node> leaves,
+                long grownAt) {
             this.key = key;
             this.feature = feature;
             this.species = species;
             this.width = width;
+            this.grownAt = grownAt;
             this.logs = List.copyOf(logs);
             this.leaves = List.copyOf(leaves);
             for (Node node : logs) chunks.add(chunk(node.pos()));
@@ -206,8 +209,6 @@ public final class TravelerTrees {
     private final Map<Key, Tree> blocks = new HashMap<>();
     private final ArrayDeque<Check> checks = new ArrayDeque<>();
     private final Map<UUID, ArrayDeque<Key>> siteTrees = new HashMap<>();
-    private final Map<UUID, ArrayDeque<ChunkPos>> discoverCursors = new HashMap<>();
-    private final Map<UUID, Long> discoverRetryAt = new HashMap<>();
     @Nullable private Key changing;
 
     TravelerTrees(TravelerWorksites sites) {
@@ -318,20 +319,94 @@ public final class TravelerTrees {
             sites.setDirty();
             return;
         }
+        long grownAt = level.getGameTime();
+        List<UUID> eligibleSites = new ArrayList<>();
+        for (UUID site : sites.lumberSites(key.dimension(), anchor)) {
+            if (grownAt > sites.establishedAt(site)) eligibleSites.add(site);
+        }
+        if (eligibleSites.isEmpty()) return;
         List<Node> logs = new ArrayList<>(growth.logs.values());
         logs.sort(Comparator.<Node>comparingInt(node -> node.pos().getY()).reversed()
                 .thenComparingLong(node -> node.pos().asLong()));
         List<Node> leaves = new ArrayList<>(growth.leaves.values());
         leaves.sort(Comparator.comparingLong(node -> node.pos().asLong()));
-        Tree tree = new Tree(key, feature, growth.species, width, logs, leaves);
+        Tree tree = new Tree(key, feature, growth.species, width, logs, leaves, grownAt);
         tree.overflow = growth.overflow;
         for (int i = 0; i < width * width; i++) {
             if (!growth.logs.containsKey(tree.base(i))) tree.untrusted = true;
         }
         trees.put(key, tree);
         index(tree);
-        for (UUID site : sites.lumberSites(key.dimension(), anchor)) configureCheck(tree, site);
+        for (UUID site : eligibleSites) configureCheck(tree, site);
         sites.setDirty();
+    }
+
+    public boolean trackedLeaf(ResourceLocation dimension, BlockPos pos) {
+        return blocks.get(new Key(dimension, pos)) != null;
+    }
+
+    /** 伐木工被可信树树叶挡住时，清理位于身周或前方路径上的树叶。 */
+    public static boolean clearBlockingLeaves(TravelerEntity traveler) {
+        if (!(traveler.level() instanceof ServerLevel level) || !level.getServer().isSameThread()) return false;
+        if (traveler.getProgression().getProfession() != Profession.LUMBERJACK
+                || traveler.getMovement().getMode() != com.traveler.entity.TravelerMovement.Mode.WORK
+                || !EventHooks.canEntityGrief(level, traveler) || TravelerWorkScheduler.hasInteraction(traveler)) {
+            return false;
+        }
+        List<BlockPos> candidates = new ArrayList<>();
+        net.minecraft.world.phys.AABB body = traveler.getBoundingBox().inflate(0.15, 0.0, 0.15);
+        for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(body.minX, body.minY, body.minZ),
+                BlockPos.containing(body.maxX, body.maxY, body.maxZ))) {
+            addLeafCandidate(level, pos, candidates);
+        }
+        net.minecraft.world.level.pathfinder.Path path = traveler.getNavigation().getPath();
+        if (path != null) {
+            int start = Math.max(0, path.getNextNodeIndex());
+            for (int i = start; i < Math.min(path.getNodeCount(), start + 4); i++) {
+                BlockPos node = path.getNodePos(i);
+                addLeafCandidate(level, node, candidates);
+                addLeafCandidate(level, node.above(), candidates);
+            }
+        }
+        if (candidates.isEmpty()) return false;
+        TravelerWorkInventory inventory = traveler.getWork().getInventory();
+        for (BlockPos candidate : candidates) {
+            if (!TravelerWorksites.contains(traveler, candidate)) continue;
+            BlockState before = level.getBlockState(candidate);
+            if (!before.is(BlockTags.LEAVES)) continue;
+            boolean dropsEnabled = level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS);
+            List<ItemStack> drops = dropsEnabled ? Block.getDrops(before, level, candidate, null) : List.of();
+            if (!inventory.canFit(drops)) return false;
+            BlockPos leaf = candidate.immutable();
+            TravelerWorkScheduler.interact(traveler, () -> {
+                if (!traveler.isAlive() || traveler.isRemoved() || traveler.isNoAi()
+                        || traveler.getMovement().getMode() != com.traveler.entity.TravelerMovement.Mode.WORK
+                        || !TravelerWorksites.canWork(traveler) || !EventHooks.canEntityGrief(level, traveler)
+                        || !TravelerWorksites.contains(traveler, leaf)) return;
+                BlockState current = level.getBlockState(leaf);
+                if (!current.is(BlockTags.LEAVES)) return;
+                List<ItemStack> currentDrops = level.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS)
+                        ? Block.getDrops(current, level, leaf, null) : List.of();
+                if (!inventory.canFit(currentDrops)) return;
+                boolean changed = inventory.commit(currentDrops, () -> level.setBlock(leaf,
+                        current.getFluidState().createLegacyBlock(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE));
+                if (changed) {
+                    level.levelEvent(2001, leaf, Block.getId(current));
+                    level.gameEvent(GameEvent.BLOCK_DESTROY, leaf, GameEvent.Context.of(traveler, current));
+                    traveler.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                }
+            });
+            return true;
+        }
+        return false;
+    }
+
+    private static void addLeafCandidate(ServerLevel level, BlockPos pos, List<BlockPos> out) {
+        if (level.isOutsideBuildHeight(pos) || !level.getWorldBorder().isWithinBounds(pos)) return;
+        BlockPos immutable = pos.immutable();
+        if (out.contains(immutable)) return;
+        if (!level.getBlockState(immutable).is(BlockTags.LEAVES)) return;
+        out.add(immutable);
     }
 
     private void index(Tree tree) {
@@ -358,7 +433,8 @@ public final class TravelerTrees {
     public void configure(UUID site) {
         removeSite(site);
         for (Tree tree : trees.values()) {
-            if (sites.lumberSite(site, tree.key.dimension(), tree.key.pos())) configureCheck(tree, site);
+            if (sites.lumberSite(site, tree.key.dimension(), tree.key.pos())
+                    && tree.grownAt > sites.establishedAt(site)) configureCheck(tree, site);
         }
     }
 
@@ -371,6 +447,12 @@ public final class TravelerTrees {
     }
 
     private void configureCheck(Tree tree, UUID site) {
+        if (tree.grownAt <= sites.establishedAt(site)) {
+            if (tree.checks.remove(site) != null) sites.tasks().withdraw(site, tree.key.dimension(), tree.key.pos());
+            ArrayDeque<Key> old = siteTrees.get(site);
+            if (old != null) old.remove(tree.key);
+            return;
+        }
         Check check = new Check(tree.key, site);
         tree.checks.put(site, check);
         siteTrees.computeIfAbsent(site, unused -> new ArrayDeque<>()).addLast(tree.key);
@@ -472,6 +554,7 @@ public final class TravelerTrees {
     @Nullable
     private TravelerWork.Status boundary(ServerLevel level, Tree tree, UUID site) {
         if (tree.untrusted) return TravelerWork.Status.TREE_UNTRUSTED;
+        if (tree.grownAt <= sites.establishedAt(site)) return TravelerWork.Status.TREE_UNTRUSTED;
         if (tree.bounds.minY < level.getMinBuildHeight() || tree.bounds.maxY > level.getMaxBuildHeight()
                 || !level.getWorldBorder().isWithinBounds(tree.bounds)) return TravelerWork.Status.TREE_OUTSIDE;
         if (tree.overflow || tree.logs.size() > TravelerConfig.TREE_LOG_LIMIT.get()) return TravelerWork.Status.TREE_TOO_LARGE;
@@ -582,204 +665,7 @@ public final class TravelerTrees {
                 }
             }
         }
-        TravelerWork.Status discovered = data.discover(level, site, traveler.blockPosition());
-        if (reason == TravelerWork.Status.WAITING) reason = discovered;
         return reason;
-    }
-
-    /**
-     * Registers trees that were already standing in the worksite chunks: trees added with a new
-     * chunk, or saplings that grew while their chunk was outside the worksite (growth events are
-     * only captured for chunks already in the site).
-     */
-    private TravelerWork.Status discover(ServerLevel level, UUID site, BlockPos near) {
-        if (site == null) return TravelerWork.Status.WAITING;
-        // A scan in progress keeps its cursor across ticks; only start a new one after the delay.
-        ArrayDeque<ChunkPos> cursor = discoverCursors.get(site);
-        if (cursor == null) {
-            if (level.getGameTime() < discoverRetryAt.getOrDefault(site, 0L)) return TravelerWork.Status.WAITING;
-            cursor = new ArrayDeque<>();
-            for (long chunk : sites.chunksOf(site)) {
-                cursor.addLast(new ChunkPos(chunk));
-            }
-            discoverCursors.put(site, cursor);
-        }
-        int budget = 2;
-        while (budget > 0 && !cursor.isEmpty()) {
-            ChunkPos pos = cursor.removeFirst();
-            budget--;
-            if (level.getChunkSource().getChunkNow(pos.x, pos.z) == null
-                    || !level.isPositionEntityTicking(new BlockPos(pos.x << 4, near.getY(), pos.z << 4))) {
-                continue;
-            }
-            registerExisting(level, site, pos);
-        }
-        if (cursor.isEmpty()) {
-            discoverCursors.remove(site);
-            // Re-arm only after a delay so an idle site does not rescan every tick.
-            discoverRetryAt.put(site, level.getGameTime() + 200L);
-        }
-        ArrayDeque<Key> registered = siteTrees.get(site);
-        return registered == null || registered.isEmpty()
-                ? TravelerWork.Status.WAITING : TravelerWork.Status.TREE_VALIDATING;
-    }
-
-    private static boolean chunksLoaded(ServerLevel level, BlockPos pos, int margin) {
-        int minX = (pos.getX() - margin) >> 4;
-        int maxX = (pos.getX() + margin) >> 4;
-        int minZ = (pos.getZ() - margin) >> 4;
-        int maxZ = (pos.getZ() + margin) >> 4;
-        for (int x = minX; x <= maxX; x++) {
-            for (int z = minZ; z <= maxZ; z++) {
-                if (level.getChunkSource().getChunkNow(x, z) == null) return false;
-            }
-        }
-        return true;
-    }
-
-    /** Finds log bases in one chunk and records each as a trusted tree for this site. */
-    private void registerExisting(ServerLevel level, UUID site, ChunkPos pos) {
-        int minX = pos.getMinBlockX();
-        int minZ = pos.getMinBlockZ();
-        int minY = level.getMinBuildHeight();
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int x = minX; x < minX + 16; x++) {
-            for (int z = minZ; z < minZ + 16; z++) {
-                int top = Math.min(level.getHeight(
-                        net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z),
-                        level.getMaxBuildHeight() - 1);
-                for (int y = top; y >= minY; y--) {
-                    cursor.set(x, y, z);
-                    BlockState state = level.getBlockState(cursor);
-                    Species species = speciesOf(state);
-                    if (species == null) {
-                        if (state.is(BlockTags.LEAVES) || state.isAir()
-                                || state.getBlock() instanceof net.minecraft.world.level.block.SnowLayerBlock
-                                || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.POWDER_SNOW)) continue;
-                        break;
-                    }
-                    if (!isTrunkBase(level, cursor, species)) continue;
-                    BlockPos base = trunkBase(level, cursor, species);
-                    Key key = new Key(level.dimension().location(), base);
-                    // The other columns of a 2x2 trunk are already claimed by their tree.
-                    Tree existing = trees.get(key);
-                    if (existing != null && (existing.replanted() || stale(existing, key))) {
-                        forget(existing);
-                        existing = null;
-                    }
-                    Tree indexed = blocks.get(key);
-                    if (indexed != null && indexed != existing && (indexed.replanted() || stale(indexed, key))) {
-                        forget(indexed);
-                        indexed = null;
-                    }
-                    if (existing != null || indexed != null) break;
-                    if (!sites.lumberSite(site, key.dimension(), base)) break;
-                    if (!chunksLoaded(level, base, 6)) break;
-                    Tree tree = buildExisting(level, key, species);
-                    if (tree != null) {
-                        trees.put(key, tree);
-                        index(tree);
-                        configureCheck(tree, site);
-                        sites.setDirty();
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    @Nullable
-    private Tree buildExisting(ServerLevel level, Key key, Species species) {
-        // Large trees (dark oak, mega spruce, giant jungle) have a 2x2 trunk; detect the footprint
-        // so the scan does not register only one quarter of the trunk as a whole tree.
-        int width = trunkWidth(level, key.pos(), species);
-        Set<BlockPos> trunk = new HashSet<>();
-        for (int dx = 0; dx < width; dx++) {
-            for (int dz = 0; dz < width; dz++) {
-                BlockPos base = key.pos().offset(dx, 0, dz);
-                BlockPos cursor = base;
-                while (trunk.size() < MAX_LOGS && level.getBlockState(cursor).is(species.log)) {
-                    trunk.add(cursor.immutable());
-                    cursor = cursor.above();
-                }
-            }
-        }
-        if (trunk.isEmpty()) return null;
-        List<Node> logs = new ArrayList<>(trunk.size());
-        List<BlockPos> sorted = new ArrayList<>(trunk);
-        sorted.sort(Comparator.<BlockPos>comparingInt(BlockPos::getY).reversed()
-                .thenComparingLong(BlockPos::asLong));
-        for (BlockPos pos : sorted) logs.add(new Node(pos, level.getBlockState(pos)));
-        int top = sorted.getFirst().getY();
-        Set<BlockPos> seen = new HashSet<>();
-        List<Node> leaves = new ArrayList<>();
-        for (int dy = -2; dy <= 4; dy++) {
-            for (int dx = -4; dx <= 4 + width; dx++) {
-                for (int dz = -4; dz <= 4 + width; dz++) {
-                    BlockPos pos = new BlockPos(key.pos().getX() + dx, top + dy, key.pos().getZ() + dz);
-                    if (!seen.add(pos)) continue;
-                    BlockState state = level.getBlockState(pos);
-                    if (!state.is(species.leaves) || state.getValue(LeavesBlock.PERSISTENT)) continue;
-                    if (leaves.size() >= MAX_LEAVES) break;
-                    leaves.add(new Node(pos, state));
-                }
-            }
-        }
-        return new Tree(key, featureId(species), species, width, logs, leaves);
-    }
-
-    /** Finds the minimum corner of a 2x2 trunk from any scanned log column, otherwise returns the position itself. */
-    private static BlockPos trunkBase(ServerLevel level, BlockPos pos, Species species) {
-        for (int dx = -1; dx <= 0; dx++) {
-            for (int dz = -1; dz <= 0; dz++) {
-                BlockPos base = pos.offset(dx, 0, dz);
-                if (level.getBlockState(base).is(species.log)
-                        && level.getBlockState(base.offset(1, 0, 0)).is(species.log)
-                        && level.getBlockState(base.offset(0, 0, 1)).is(species.log)
-                        && level.getBlockState(base.offset(1, 0, 1)).is(species.log)) {
-                    return base;
-                }
-            }
-        }
-        return pos;
-    }
-
-    /** Trunk footprint: 2 when a 2x2 base is present, otherwise 1. */
-    private static int trunkWidth(ServerLevel level, BlockPos base, Species species) {
-        return level.getBlockState(base.offset(1, 0, 1)).is(species.log)
-                && level.getBlockState(base.offset(1, 0, 0)).is(species.log)
-                && level.getBlockState(base.offset(0, 0, 1)).is(species.log) ? 2 : 1;
-    }
-
-    /** Best-effort configured-feature id for a species; used only for bookkeeping. */
-    private static ResourceLocation featureId(Species species) {
-        return switch (species) {
-            case OAK -> ResourceLocation.withDefaultNamespace("oak");
-            case BIRCH -> ResourceLocation.withDefaultNamespace("birch");
-            case SPRUCE -> ResourceLocation.withDefaultNamespace("spruce");
-            case DARK_OAK -> ResourceLocation.withDefaultNamespace("dark_oak");
-            case JUNGLE -> ResourceLocation.withDefaultNamespace("jungle_tree");
-            case ACACIA -> ResourceLocation.withDefaultNamespace("acacia");
-            case CHERRY -> ResourceLocation.withDefaultNamespace("cherry");
-        };
-    }
-
-    @Nullable
-    private static Species speciesOf(BlockState state) {
-        for (Species species : Species.values()) {
-            if (state.is(species.log)) return species;
-        }
-        return null;
-    }
-
-    /** A trunk base sits on soil and is not itself supported by another log. */
-    private static boolean isTrunkBase(ServerLevel level, BlockPos pos, Species species) {
-        if (level.getBlockState(pos.below()).is(species.log)) return false;
-        BlockState below = level.getBlockState(pos.below());
-        return below.is(BlockTags.DIRT) || below.is(Blocks.SAND) || below.is(Blocks.GRAVEL)
-                || below.is(Blocks.MUD) || below.is(Blocks.CLAY) || below.is(Blocks.MOSS_BLOCK)
-                || below.is(Blocks.PODZOL) || below.is(Blocks.MYCELIUM) || below.is(Blocks.SNOW_BLOCK)
-                || below.is(Blocks.STONE) || below.is(Blocks.DEEPSLATE) || below.is(Blocks.GRASS_BLOCK);
     }
 
     private boolean plantable(ServerLevel level, Tree tree, UUID site) {
@@ -828,8 +714,10 @@ public final class TravelerTrees {
             if (traveler.getProgression().getProfession() != Profession.LUMBERJACK
                     || !(traveler.level() instanceof ServerLevel)
                     || !TravelerWorksites.contains(traveler, target.pos())) return false;
-            Tree tree = data(traveler).tree(target);
-            return tree != null && !tree.replanted();
+            TravelerTrees trees = data(traveler);
+            Tree tree = trees.tree(target);
+            return tree != null && !tree.replanted()
+                    && tree.grownAt > trees.sites.establishedAt(target.site());
         }
 
         @Override
@@ -985,7 +873,10 @@ public final class TravelerTrees {
             List<Node> logs = readNodes(row.getList("Logs", Tag.TAG_COMPOUND), registries, species.log, MAX_LOGS);
             List<Node> leaves = readNodes(row.getList("Leaves", Tag.TAG_COMPOUND), registries, species.leaves, MAX_LEAVES);
             if (logs.isEmpty()) continue;
-            Tree tree = new Tree(new Key(dimension, BlockPos.of(row.getLong("Anchor"))), feature, species, width, logs, leaves);
+            long grownAt = row.getLong("GrownAt");
+            if (grownAt <= 0L) continue;
+            Tree tree = new Tree(new Key(dimension, BlockPos.of(row.getLong("Anchor"))), feature, species, width, logs, leaves,
+                    grownAt);
             tree.logStep = Math.clamp(row.getInt("LogStep"), 0, logs.size());
             tree.leafStep = Math.clamp(row.getInt("LeafStep"), 0, leaves.size());
             tree.plantStep = Math.clamp(row.getInt("PlantStep"), 0, width * width);
@@ -1025,6 +916,7 @@ public final class TravelerTrees {
             row.putLong("Anchor", tree.key.pos().asLong());
             row.putString("Feature", tree.feature.toString());
             row.putInt("Width", tree.width);
+            row.putLong("GrownAt", tree.grownAt);
             row.put("Logs", writeNodes(tree.logs));
             row.put("Leaves", writeNodes(tree.leaves));
             row.putInt("LogStep", tree.logStep);

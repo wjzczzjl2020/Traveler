@@ -304,6 +304,8 @@ public final class TravelerWorkInventory {
                 || !view.storage().equals(pos) && !((profession() == Profession.RANCHER || profession() == Profession.CHEF)
                         && pos.equals(view.settings().mealOutput()))) return null;
         if ((profession() == Profession.RANCHER || profession() == Profession.CHEF) && !view.error().isEmpty()) return null;
+        if (profession() == Profession.BLACKSMITH
+                && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) return null;
         return storageContainer(level, pos);
     }
 
@@ -340,7 +342,8 @@ public final class TravelerWorkInventory {
         if (hasCargo()) {
             return StorageResult.FULL;
         }
-        if ((profession() == Profession.RANCHER || profession() == Profession.CHEF)) return StorageResult.READY;
+        if (profession() == Profession.RANCHER || profession() == Profession.CHEF
+                || profession() == Profession.BLACKSMITH) return StorageResult.READY;
         if (equipForWork()) {
             return replenish(container);
         }
@@ -601,13 +604,151 @@ public final class TravelerWorkInventory {
         return false;
     }
 
+    /** 补给出货位中尚未被工作搬运位占用的物品（用于工单在途核对）。 */
+    public List<ItemStack> kitchenStacks() {
+        reconcileCargo();
+        List<ItemStack> stacks = new ArrayList<>();
+        for (int slot = 0; slot < kitchen.length; slot++) {
+            if (kitchen[slot] > 0) stacks.add(supplies().getItem(slot).copyWithCount(kitchen[slot]));
+        }
+        return stacks;
+    }
+
+    /** 补给中已标记为待回箱/成品的物品（用于工单在途核对与完工登记）。 */
+    public List<ItemStack> cargoStacks() {
+        reconcileCargo();
+        List<ItemStack> stacks = new ArrayList<>();
+        for (int slot = 0; slot < cargo.length; slot++) {
+            int amount = transferableCargo(slot);
+            if (amount > 0) stacks.add(supplies().getItem(slot).copyWithCount(amount));
+        }
+        return stacks;
+    }
+
+    public static boolean isBlacksmithHammer(ItemStack stack) {
+        return !stack.isEmpty() && stack.is(com.traveler.TravelerRegistries.BLACKSMITH_HAMMER.get());
+    }
+
+    public boolean holdsHammer() {
+        return isBlacksmithHammer(traveler.getMainHandItem());
+    }
+
+    /** 铁匠只有主手持有铁匠锤时才能修补；锤子在补给或副手时先换回主手。 */
+    public boolean equipHammer() {
+        if (traveler.level().isClientSide) return holdsHammer();
+        if (holdsHammer()) return true;
+        reconcileCargo();
+        for (int slot = 0; slot < cargo.length; slot++) {
+            if (kitchen[slot] > 0) continue;
+            if (!isBlacksmithHammer(supplies().getItem(slot))) continue;
+            swapHand(slot);
+            return holdsHammer();
+        }
+        if (isBlacksmithHammer(traveler.getOffhandItem())) {
+            ItemStack off = traveler.getOffhandItem();
+            ItemStack main = traveler.getMainHandItem();
+            traveler.setItemSlot(EquipmentSlot.MAINHAND, off);
+            traveler.setItemSlot(EquipmentSlot.OFFHAND, main);
+            return holdsHammer();
+        }
+        return false;
+    }
+
+    /** 极低耐久判定：剩余耐久不超过配置百分比（向上取整且至少 1 点）。 */
+    public static boolean emergencyLow(ItemStack stack) {
+        if (stack.isEmpty() || !stack.isDamageableItem() || !stack.isDamaged()) return false;
+        int max = stack.getMaxDamage();
+        int remaining = max - stack.getDamageValue();
+        int percent = TravelerConfig.BLACKSMITH_EMERGENCY_PERCENT.get();
+        long threshold = Math.max(1L, ((long) max * percent + 99L) / 100L);
+        return remaining <= threshold;
+    }
+
+    public boolean isSupplySlotBusy(int slot) {
+        if (slot < 0 || slot >= cargo.length) return true;
+        reconcileCargo();
+        return kitchen[slot] > 0 || cargo[slot] > 0 || reservedInSlot(slot) > 0;
+    }
+
+    /** 应急收纳：寻找可放入且未被工作搬运占用的补给格，满则返回 -1。 */
+    public int emergencySupplySlot(ItemStack stack) {
+        reconcileCargo();
+        int empty = -1;
+        for (int slot = 0; slot < cargo.length; slot++) {
+            if (kitchen[slot] > 0 || cargo[slot] > 0 || reservedInSlot(slot) > 0) continue;
+            ItemStack current = supplies().getItem(slot);
+            if (current.isEmpty()) {
+                if (empty < 0) empty = slot;
+            } else if (ItemStack.isSameItemSameComponents(current, stack)
+                    && current.getCount() + stack.getCount() <= supplies().getMaxStackSize(current)) {
+                return slot;
+            }
+        }
+        return empty;
+    }
+
+    public boolean storeEmergencySupply(int slot, ItemStack stack) {
+        if (traveler.level().isClientSide || stack.isEmpty() || slot < 0 || slot >= cargo.length) return false;
+        reconcileCargo();
+        if (kitchen[slot] > 0 || cargo[slot] > 0 || reservedInSlot(slot) > 0) return false;
+        ItemStack current = supplies().getItem(slot);
+        if (current.isEmpty()) {
+            supplies().setItem(slot, stack.copy());
+        } else if (ItemStack.isSameItemSameComponents(current, stack)
+                && current.getCount() + stack.getCount() <= supplies().getMaxStackSize(current)) {
+            current.grow(stack.getCount());
+        } else {
+            return false;
+        }
+        supplies().setChanged();
+        rememberSlots();
+        return true;
+    }
+
+    /** 送修取回：寻找未被工作搬运占用、可放入装备的补给格。 */
+    public int freeSupplySlotFor(ItemStack stack) {
+        reconcileCargo();
+        int empty = -1;
+        for (int slot = 0; slot < cargo.length; slot++) {
+            if (kitchen[slot] > 0 || cargo[slot] > 0 || reservedInSlot(slot) > 0) continue;
+            ItemStack current = supplies().getItem(slot);
+            if (current.isEmpty()) {
+                if (empty < 0) empty = slot;
+            } else if (ItemStack.isSameItemSameComponents(current, stack)
+                    && current.getCount() + stack.getCount() <= supplies().getMaxStackSize(current)) {
+                return slot;
+            }
+        }
+        return empty;
+    }
+
+    public boolean storeSupply(int slot, ItemStack stack) {
+        if (traveler.level().isClientSide || stack.isEmpty() || slot < 0 || slot >= cargo.length) return false;
+        reconcileCargo();
+        if (kitchen[slot] > 0 || cargo[slot] > 0 || reservedInSlot(slot) > 0) return false;
+        ItemStack current = supplies().getItem(slot);
+        if (current.isEmpty()) {
+            supplies().setItem(slot, stack.copy());
+        } else if (ItemStack.isSameItemSameComponents(current, stack)
+                && current.getCount() + stack.getCount() <= supplies().getMaxStackSize(current)) {
+            current.grow(stack.getCount());
+        } else {
+            return false;
+        }
+        supplies().setChanged();
+        rememberSlots();
+        return true;
+    }
+
     public boolean takeKitchen(BlockPos pos, int slot, ItemStack expected, int amount) {
-        if (profession() != Profession.CHEF) return false;
+        if (profession() != Profession.CHEF && profession() != Profession.BLACKSMITH) return false;
         if (!(traveler.level() instanceof ServerLevel level) || !TravelerWorksites.canWork(traveler)
                 || !TravelerWorksites.containsBox(traveler, traveler.getBoundingBox())
                 || traveler.distanceToSqr(Vec3.atCenterOf(pos)) > 9.0) return false;
         var view = TravelerWorksites.view(traveler);
-        if (view == null || !view.error().isEmpty() || !view.settings().inputs().contains(pos)) return false;
+        if (view == null || !view.error().isEmpty()) return false;
+        if (!view.settings().inputs().contains(pos)
+                && !(profession() == Profession.BLACKSMITH && view.storage().equals(pos))) return false;
         Container source = storageContainer(level, pos);
         if (source == null || slot < 0 || slot >= source.getContainerSize() || amount <= 0) return false;
         ItemStack stack = source.getItem(slot);
@@ -631,7 +772,12 @@ public final class TravelerWorkInventory {
                 || !TravelerWorksites.containsBox(traveler, traveler.getBoundingBox())
                 || traveler.distanceToSqr(Vec3.atCenterOf(pos)) > 9.0) return StorageResult.UNAVAILABLE;
         var view = TravelerWorksites.view(traveler);
-        if (view == null || !view.error().isEmpty() || !view.settings().inputs().contains(pos)) return StorageResult.UNAVAILABLE;
+        if (view == null) return StorageResult.UNAVAILABLE;
+        if (!view.error().isEmpty() && profession() != Profession.BLACKSMITH) return StorageResult.UNAVAILABLE;
+        if (!view.settings().inputs().contains(pos)
+                && !(profession() == Profession.BLACKSMITH && view.storage().equals(pos))) return StorageResult.UNAVAILABLE;
+        if (profession() == Profession.BLACKSMITH
+                && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) return StorageResult.MISSING;
         Container container = storageContainer(level, pos);
         if (container == null) return StorageResult.MISSING;
         reconcileCargo();
@@ -860,11 +1006,13 @@ public final class TravelerWorkInventory {
 
     public boolean needsTool() {
         return profession() != Profession.RANCHER && profession() != Profession.CHEF
+                && profession() != Profession.BLACKSMITH
                 && !isWorkTool(traveler.getMainHandItem()) && findWorkTool(true) < 0;
     }
 
     public boolean needsReplacement() {
-        if (profession() == Profession.FARMER || (profession() == Profession.RANCHER || profession() == Profession.CHEF)) {
+        if (profession() == Profession.FARMER || (profession() == Profession.RANCHER || profession() == Profession.CHEF)
+                || profession() == Profession.BLACKSMITH) {
             return false;
         }
         ItemStack held = traveler.getMainHandItem();
@@ -876,7 +1024,9 @@ public final class TravelerWorkInventory {
     }
 
     public boolean equipForWork() {
-        return !traveler.level().isClientSide && ((profession() == Profession.RANCHER || profession() == Profession.CHEF) || equipWorkTool(false));
+        if (traveler.level().isClientSide) return false;
+        if (profession() == Profession.BLACKSMITH) return equipHammer();
+        return (profession() == Profession.RANCHER || profession() == Profession.CHEF) || equipWorkTool(false);
     }
 
     public void equipForCombat() {
@@ -891,13 +1041,15 @@ public final class TravelerWorkInventory {
         int slot = -1;
         if (combatSlot >= 0 && combatSlot < cargo.length && cargo[combatSlot] == 0 && kitchen[combatSlot] == 0
                 && combatSignature.equals(signature(supplies().getItem(combatSlot)))
-                && isWeapon(supplies().getItem(combatSlot))) {
+                && isWeapon(supplies().getItem(combatSlot))
+                && !emergencyLow(supplies().getItem(combatSlot))) {
             slot = combatSlot;
         }
         if (slot < 0) {
             for (int index = 0; index < cargo.length; index++) {
                 ItemStack candidate = supplies().getItem(index);
-                if (cargo[index] == 0 && kitchen[index] == 0 && isWeapon(candidate) && !isWorkTool(candidate)) {
+                if (cargo[index] == 0 && kitchen[index] == 0 && isWeapon(candidate) && !isWorkTool(candidate)
+                        && !emergencyLow(candidate)) {
                     slot = index;
                     break;
                 }
@@ -984,7 +1136,7 @@ public final class TravelerWorkInventory {
         for (int slot = 0; slot < cargo.length; slot++) {
             if (kitchen[slot] > 0) continue;
             ItemStack stack = supplies().getItem(slot);
-            if (!stack.isEmpty() && predicate.test(stack)) return slot;
+            if (!stack.isEmpty() && !emergencyLow(stack) && predicate.test(stack)) return slot;
         }
         return -1;
     }
@@ -1016,13 +1168,15 @@ public final class TravelerWorkInventory {
             case FISHER -> stack.getItem() instanceof FishingRodItem;
             case LUMBERJACK -> stack.is(ItemTags.AXES) || stack.canPerformAction(ItemAbilities.AXE_STRIP);
             case RANCHER -> stack.is(net.minecraft.world.item.Items.SHEARS) || stack.canPerformAction(ItemAbilities.SHEARS_DIG);
+            case BLACKSMITH -> isBlacksmithHammer(stack);
             default -> false;
         };
     }
 
     private boolean equipWorkTool(boolean allowLow) {
         ItemStack held = traveler.getMainHandItem();
-        if (isWorkTool(held) && (allowLow || profession() == Profession.FARMER || !lowDurability(held))) {
+        if (isWorkTool(held) && !emergencyLow(held)
+                && (allowLow || profession() == Profession.FARMER || !lowDurability(held))) {
             return true;
         }
         int slot = findWorkTool(allowLow);
@@ -1052,7 +1206,8 @@ public final class TravelerWorkInventory {
     }
 
     private boolean usableTool(ItemStack stack, boolean allowLow) {
-        return isWorkTool(stack) && (allowLow || profession() == Profession.FARMER || !lowDurability(stack));
+        return isWorkTool(stack) && !emergencyLow(stack)
+                && (allowLow || profession() == Profession.FARMER || !lowDurability(stack));
     }
 
     private static boolean lowDurability(ItemStack stack) {
@@ -1062,6 +1217,7 @@ public final class TravelerWorkInventory {
 
     private static boolean isWeapon(ItemStack stack) {
         return !stack.isEmpty() && (stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES)
+                || isBlacksmithHammer(stack)
                 || stack.getItem() instanceof BowItem || stack.getItem() instanceof CrossbowItem
                 || stack.getItem() instanceof TridentItem);
     }
@@ -1234,7 +1390,8 @@ public final class TravelerWorkInventory {
     }
 
     private int transferableCargo(int slot) {
-        return profession() == Profession.CHEF ? cargo[slot] : Math.min(cargo[slot], availableForPersonalUse(slot));
+        return profession() == Profession.CHEF || profession() == Profession.BLACKSMITH
+                ? cargo[slot] : Math.min(cargo[slot], availableForPersonalUse(slot));
     }
 
     private int reservedInSlot(int slot) {
