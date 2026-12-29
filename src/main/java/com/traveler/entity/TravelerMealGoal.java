@@ -35,12 +35,16 @@ final class TravelerMealGoal extends Goal {
     }
 
     private boolean hungry() {
-        return traveler.level() instanceof ServerLevel && traveler.isRecruited() && traveler.getCharacterId().isPresent()
+        boolean hungry = traveler.level() instanceof ServerLevel && traveler.isRecruited() && traveler.getCharacterId().isPresent()
                 && traveler.isAlive() && !traveler.isRemoved() && !traveler.isNoAi() && !traveler.isSleeping()
                 && traveler.getTarget() == null && !traveler.isSkillCasting() && traveler.hurtTime == 0
                 && !traveler.isLeashed() && !traveler.isVehicle() && !traveler.isPassenger() && !traveler.isInLiquid()
                 && traveler.getHealth() < traveler.getMaxHealth() && traveler.getFoodCooldownTicks() == 0
                 && !traveler.getSleep().canUse() && !TravelerFood.hasUsableFood(traveler);
+        if (hungry) {
+            traveler.speakToOwner(TravelerSpeech.Category.HUNGRY);
+        }
+        return hungry;
     }
 
     private boolean withinBoundary(Vec3 point) {

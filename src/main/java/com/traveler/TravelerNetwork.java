@@ -38,7 +38,7 @@ public final class TravelerNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("47");
+        PayloadRegistrar registrar = event.registrar("48");
         registrar.playToClient(ServantModel.TYPE, ServantModel.CODEC, (model, context) -> {
             if (FMLEnvironment.dist == Dist.CLIENT) context.enqueueWork(() -> com.traveler.client.ServantModels.receive(model));
         });
@@ -136,6 +136,11 @@ public final class TravelerNetwork {
                 context.enqueueWork(() -> TravelerClientNetwork.receiveFrostState(payload));
             }
         });
+        registrar.playToClient(SpeechMessage.TYPE, SpeechMessage.STREAM_CODEC, (payload, context) -> {
+            if (FMLEnvironment.dist == Dist.CLIENT) {
+                context.enqueueWork(() -> TravelerClientNetwork.receiveSpeech(context.player(), payload));
+            }
+        });
         registrar.playToServer(RequestRoster.TYPE, RequestRoster.STREAM_CODEC, TravelerNetwork::handleRosterRequest);
         registrar.playToClient(RosterUpdate.TYPE, RosterUpdate.STREAM_CODEC, TravelerNetwork::handleRosterUpdate);
         registrar.playToServer(ReviveRequest.TYPE, ReviveRequest.STREAM_CODEC, TravelerNetwork::handleReviveRequest);
@@ -170,6 +175,10 @@ public final class TravelerNetwork {
                 caster.getUUID(), caster.getBerserkerSkillStart(), target.getId(), target.getUUID(),
                 target.position().add(0.0, target.getBbHeight() * 0.65, 0.0), taunt, healing, false,
                 caster.getBerserkerSkills().getActionHealing(), caster.level().getGameTime()));
+    }
+
+    public static void sendSpeech(ServerPlayer target, String speaker, String lineKey) {
+        PacketDistributor.sendToPlayer(target, new SpeechMessage(speaker, lineKey));
     }
 
     public static void sendBerserkerDanceFinished(TravelerEntity caster, long castStart, float totalHealing) {
@@ -1016,6 +1025,20 @@ public final class TravelerNetwork {
                     buffer.writeVarInt(payload.requestId());
                     buffer.writeBoolean(payload.success());
                 }, buffer -> new ReviveFeedback(buffer.readVarInt(), buffer.readVarInt(), buffer.readBoolean()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record SpeechMessage(String speaker, String lineKey) implements CustomPacketPayload {
+        public static final Type<SpeechMessage> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath("traveler", "speech"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, SpeechMessage> STREAM_CODEC = StreamCodec.of(
+                (buffer, payload) -> {
+                    buffer.writeUtf(payload.speaker(), 64);
+                    buffer.writeUtf(payload.lineKey(), 96);
+                }, buffer -> new SpeechMessage(buffer.readUtf(64), buffer.readUtf(96)));
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

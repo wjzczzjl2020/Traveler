@@ -238,6 +238,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 text("biography.button"), button -> {
                     if (menu.getTraveler() != null) {
                         biographyOpen = true;
+                        biographyScroll = 0;
                     }
                 }, false, null));
         String[] modes = {"hold", "patrol", "follow", "leisure", "work"};
@@ -555,6 +556,8 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     @Nullable private net.minecraft.client.gui.components.EditBox renameField;
     private ParchmentButton biographyButton;
     private boolean biographyOpen;
+    private int biographyScroll;
+    private int biographyMaxScroll;
 
     private void confirmDismiss() {
         if (selectedTab == TAB_ROSTER) {
@@ -3042,25 +3045,53 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         drawFitted(graphics, text("biography.right"), rightX, ry, rightWidth, INK);
         ry += 16;
         net.minecraft.nbt.ListTag events = bio.getList("Events", net.minecraft.nbt.Tag.TAG_COMPOUND);
-        int bottomLimit = 278;
-        boolean drewAny = false;
-        for (int index = 0; index < events.size() && ry <= bottomLimit; index++) {
+        int bottomLimit = 266;
+        int lineStep = 10;
+        List<List<net.minecraft.util.FormattedCharSequence>> wrappedEvents = new ArrayList<>();
+        int totalLines = 0;
+        for (int index = 0; index < events.size(); index++) {
             Component line = biographyEvent(events.getCompound(index));
             if (line.getString().isEmpty()) {
                 continue;
             }
-            for (var wrapped : font.split(line, rightWidth)) {
+            List<net.minecraft.util.FormattedCharSequence> wrapped = font.split(line, rightWidth);
+            if (!wrapped.isEmpty()) {
+                wrappedEvents.add(wrapped);
+                totalLines += wrapped.size();
+            }
+        }
+        int visibleLines = Math.max(1, (bottomLimit - ry) / lineStep + 1);
+        biographyMaxScroll = Math.max(0, totalLines - visibleLines);
+        biographyScroll = Mth.clamp(biographyScroll, 0, biographyMaxScroll);
+        int skip = biographyScroll;
+        boolean drewAny = false;
+        for (List<net.minecraft.util.FormattedCharSequence> wrapped : wrappedEvents) {
+            boolean eventDrewAny = false;
+            for (var line : wrapped) {
+                if (skip > 0) {
+                    skip--;
+                    continue;
+                }
                 if (ry > bottomLimit) {
                     break;
                 }
-                graphics.drawString(font, wrapped, rightX, ry, MUTED, false);
-                ry += 10;
+                graphics.drawString(font, line, rightX, ry, MUTED, false);
+                ry += lineStep;
                 drewAny = true;
+                eventDrewAny = true;
             }
-            ry += 2;
+            if (ry > bottomLimit) {
+                break;
+            }
+            if (eventDrewAny) {
+                ry += 2;
+            }
         }
         if (!drewAny) {
             drawFitted(graphics, text("biography.right.empty"), rightX, ry, rightWidth, MUTED);
+        }
+        if (biographyMaxScroll > 0) {
+            drawFitted(graphics, text("biography.scroll_hint"), rightX, 273, rightWidth, MUTED);
         }
         int closeX = 480;
         int closeY = 27;
@@ -3856,7 +3887,15 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (legionOpen) return true;
         updateProfessionState();
-        if (pendingProfession != null || dismissTarget != null || renaming || biographyOpen) {
+        if (biographyOpen) {
+            if (selectedTab == TAB_ROLE && inside(mouseX / uiScale - leftPos, mouseY / uiScale - topPos,
+                    150, 82, 378, 204)) {
+                biographyScroll = Mth.clamp(biographyScroll - (int) Math.signum(scrollY), 0,
+                        Math.max(0, biographyMaxScroll));
+            }
+            return true;
+        }
+        if (pendingProfession != null || dismissTarget != null || renaming) {
             return true;
         }
         if (selectedTab == TAB_SKILLS) {

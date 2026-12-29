@@ -31,7 +31,6 @@ public final class TravelerBiography {
     public static final String EVENT_BOSS = "boss";
     public static final String EVENT_DEATH = "death";
     public static final String EVENT_REVIVAL = "revival";
-    private static final int MAX_EVENTS = 64;
 
     private long recruitDay = -1;
     private int normalKills;
@@ -157,9 +156,6 @@ public final class TravelerBiography {
 
     private void addEvent(Event event) {
         events.add(event);
-        if (events.size() > MAX_EVENTS) {
-            events.remove(0);
-        }
     }
 
     private static String ownerName(ServerLevel level, TravelerEntity traveler) {

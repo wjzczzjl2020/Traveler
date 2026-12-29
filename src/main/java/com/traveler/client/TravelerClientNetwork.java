@@ -88,6 +88,14 @@ public final class TravelerClientNetwork {
         }
     }
 
+    public static void receiveSpeech(Player player, com.traveler.TravelerNetwork.SpeechMessage payload) {
+        if (player == null) {
+            return;
+        }
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable("chat.traveler.speech",
+                payload.speaker(), net.minecraft.network.chat.Component.translatable(payload.lineKey())), false);
+    }
+
     public static void receiveReviveFeedback(Player player, ReviveFeedback payload) {
         if (player.containerMenu instanceof TravelerMenu menu && menu.containerId == payload.containerId()
                 && menu.isRosterRequest(payload.requestId())

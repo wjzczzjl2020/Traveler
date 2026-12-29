@@ -272,6 +272,11 @@ public final class TravelerExperience {
             traveler.getRangedCombat().recordEnemyDeath(killer != null && killer.equals(traveler.getUUID()));
             traveler.getBiography().recordKill(level, victim, traveler, participants);
             traveler.syncBiography();
+            if (isBoss(victim)) {
+                traveler.speakToOwner(TravelerSpeech.Category.BOSS);
+            } else if (isElite(victim)) {
+                traveler.speakToOwner(TravelerSpeech.Category.ELITE);
+            }
         }
     }
 

@@ -6,7 +6,7 @@ A companion-focused Minecraft mod for NeoForge. Recruit your own Travelers, choo
 
 Recruit companions
 - A new Traveler waits in every newly generated village.
-- Trade the required items with them to earn their trust and recruit them.
+- Trade the required items with them to earn their trust and recruit them. Each gold ingot can be offered one at a time, and the companion reacts with different lines as recruitment progresses.
 - Every Traveler has an individual name, appearance, and personality, and belongs to you once recruited.
 
 Choose a permanent profession
@@ -72,7 +72,7 @@ Sneak and left-click air to toggle all nearby companions between Follow and Leis
 ## Other features
 
 - Companion archive: view the location, status, and equipment of all recruited companions.
-- Companion biography: open it from the character screen to see days served, kill counts, and records of recruitment, first travels to other dimensions, first defeats, deaths, and revivals.
+- Companion biography: open it from the character screen to see days served, kill counts, and records of recruitment, first travels to other dimensions, first defeats, deaths, and revivals. The timeline has no entry limit and can be scrolled with the mouse wheel.
 - Companion renaming: use the Name button next to the name on the character screen. Names can be up to 32 English letters or 16 Chinese characters.
 - Revival: after a companion falls, consume a Totem of Undying to bring them back.
 - Cosmetic armor: dress companions in appearance gear without changing their stats.
@@ -88,7 +88,7 @@ Sneak and left-click air to toggle all nearby companions between Follow and Leis
 3. Put the mod jar into your mods folder.
 4. Java 21 is required.
 
-Single-player and dedicated servers are both supported. The downloaded file is named traveler-1.21.1-1.3.0.jar.
+Single-player and dedicated servers are both supported. The downloaded file is named traveler-1.21.1-1.3.1.jar.
 
 ## Optional compatibility
 
@@ -119,4 +119,4 @@ Yes. All checks run on the server side, so it is safe for multiplayer servers.
 - Expand mod integrations so companions work with more modded food, farming, storage, and adventure systems.
 - Keep improving companion AI and everyday quality-of-life interactions.
 
-Traveler 1.3.0 - Minecraft 1.21.1 - NeoForge
+Traveler 1.3.1 - Minecraft 1.21.1 - NeoForge

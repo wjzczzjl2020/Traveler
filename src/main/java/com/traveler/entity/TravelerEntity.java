@@ -186,6 +186,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     private final TravelerFrostBolt frostBolt = new TravelerFrostBolt(this);
     private final TravelerFrostSkills frostSkills = new TravelerFrostSkills(this);
     private final TravelerBiography biography = new TravelerBiography();
+    private final TravelerSpeech speech = new TravelerSpeech();
     private final TravelerSiphon siphon = new TravelerSiphon(this);
     private final TravelerSwarm swarm = new TravelerSwarm(this);
     private final TravelerDeadReturn deadReturn = new TravelerDeadReturn(this);
@@ -198,6 +199,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     private final TravelerLeisure leisure = new TravelerLeisure(this);
     private final TravelerWork work = new TravelerWork(this);
     private int foodCooldownTicks;
+    private int recruitProgress;
     private boolean deathLootDropped;
     @Nullable
     private net.minecraft.world.phys.Vec3 deathPosition;
@@ -410,6 +412,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         ContainerHelper.saveAllItems(suppliesTag, supplies.getItems(), registryAccess());
         data.put("Supplies", suppliesTag);
         data.putInt("FoodCooldownTicks", foodCooldownTicks);
+        data.putInt("RecruitProgress", recruitProgress);
         data.putBoolean("DeathLootDropped", deathLootDropped);
         if (lastSafePosition != null) {
             data.put("LastSafePosition", TravelerBedBindings.writeBed(lastSafePosition));
@@ -449,6 +452,8 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         setPersistenceRequired();
         supplies.clearContent();
         foodCooldownTicks = 0;
+        recruitProgress = 0;
+        speech.reset();
         deathLootDropped = false;
         lastSafePosition = null;
         entityData.set(OWNER, Optional.empty());
@@ -464,6 +469,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
                     ? Optional.of(savedData.getUUID("OwnerUUID")) : Optional.empty());
             ContainerHelper.loadAllItems(savedData.getCompound("Supplies"), supplies.getItems(), registryAccess());
             foodCooldownTicks = Math.max(0, savedData.getInt("FoodCooldownTicks"));
+            recruitProgress = Math.max(0, savedData.getInt("RecruitProgress"));
             deathLootDropped = savedData.getBoolean("DeathLootDropped");
             lastSafePosition = TravelerRevival.readPosition(savedData.getCompound("LastSafePosition"));
             setIdentity(TravelerIdentity.load(savedData.getCompound("Identity"), getUUID(), savedVersion));
@@ -539,22 +545,36 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
         }
         if (!level().isClientSide) {
             int cost = TravelerConfig.RECRUITMENT_COST.get();
-            ItemStack payment = ItemStack.EMPTY;
-            for (InteractionHand paymentHand : InteractionHand.values()) {
-                ItemStack candidate = player.getItemInHand(paymentHand);
-                if (candidate.is(Items.GOLD_INGOT) && candidate.getCount() >= cost) {
-                    payment = candidate;
-                    break;
-                }
-            }
-            if (cost > 0 && payment.isEmpty()) {
-                player.displayClientMessage(Component.translatable("message.traveler.recruit_cost", cost), true);
-            } else {
-                if (cost > 0) {
-                    payment.shrink(cost);
-                }
+            ServerPlayer serverPlayer = player instanceof ServerPlayer sp ? sp : null;
+            if (cost <= 0) {
                 tameWithName(player);
                 player.displayClientMessage(Component.translatable("message.traveler.recruit_success", getDisplayName()), true);
+                speech.speak(this, serverPlayer, TravelerSpeech.Category.RECRUIT_SUCCESS);
+            } else {
+                ItemStack payment = ItemStack.EMPTY;
+                for (InteractionHand paymentHand : InteractionHand.values()) {
+                    ItemStack candidate = player.getItemInHand(paymentHand);
+                    if (candidate.is(Items.GOLD_INGOT) && !candidate.isEmpty()) {
+                        payment = candidate;
+                        break;
+                    }
+                }
+                if (payment.isEmpty()) {
+                    player.displayClientMessage(Component.translatable("message.traveler.recruit_cost", cost), true);
+                } else {
+                    payment.shrink(1);
+                    int progress = Math.min(cost, recruitProgress + 1);
+                    if (progress >= cost) {
+                        recruitProgress = 0;
+                        tameWithName(player);
+                        player.displayClientMessage(Component.translatable("message.traveler.recruit_success", getDisplayName()), true);
+                        speech.speak(this, serverPlayer, TravelerSpeech.Category.RECRUIT_SUCCESS);
+                    } else {
+                        recruitProgress = progress;
+                        speech.speak(this, serverPlayer, progress * 2 <= cost
+                                ? TravelerSpeech.Category.RECRUIT_EARLY : TravelerSpeech.Category.RECRUIT_LATE);
+                    }
+                }
             }
         }
         return InteractionResult.sidedSuccess(level().isClientSide);
@@ -1885,6 +1905,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
             return false;
         }
         entityData.set(OWNER, Optional.of(player.getUUID()));
+        recruitProgress = 0;
         combat.recruit();
         movement.recruit();
         biography.ensureRecruited(this);
@@ -2097,6 +2118,19 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
 
     public SimpleContainer getSupplies() {
         return supplies;
+    }
+
+    public int getRecruitProgress() {
+        return recruitProgress;
+    }
+
+    /** Speaks to this companion's owner when online, in the same dimension and within 64 blocks. */
+    public boolean speakToOwner(TravelerSpeech.Category category) {
+        return speech.speak(this, TravelerSpeech.nearbyOwner(this, TravelerSpeech.OWNER_SPEAK_DISTANCE), category);
+    }
+
+    public boolean speakTo(ServerPlayer target, TravelerSpeech.Category category) {
+        return speech.speak(this, target, category);
     }
 
     public int getFoodCooldownTicks() {
