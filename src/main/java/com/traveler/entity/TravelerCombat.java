@@ -32,6 +32,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
 import net.minecraft.world.entity.monster.Enemy;
@@ -57,6 +58,10 @@ public final class TravelerCombat extends Goal {
     private ItemStack offAttributeStack = ItemStack.EMPTY;
     private ItemStack mainWeaponKey = ItemStack.EMPTY;
     private ItemStack offWeaponKey = ItemStack.EMPTY;
+    private static final int ALCHEMIST_KITE_RETREAT = 12;
+    private static final double ALCHEMIST_KITE_MIN = 4.0;
+    private static final double ALCHEMIST_KITE_MAX = 6.5;
+    private static final double ALCHEMIST_KITE_IDEAL = 5.5;
     private static final int MAX_THREATS = 32;
     private static final int SHIELD_REACTION_TICKS = 12;
     private final TravelerEntity traveler;
@@ -536,9 +541,15 @@ public final class TravelerCombat extends Goal {
         Vec3 offset = target.position().subtract(traveler.position());
         Vec3 destination = offset.lengthSqr() > 144.0
                 ? traveler.position().add(offset.normalize().scale(12.0)) : target.position();
+        return pathToPoint(destination);
+    }
+
+    @Nullable
+    private Path pathToPoint(Vec3 destination) {
         if (!(traveler.level() instanceof ServerLevel level)
                 || level.getChunkSource().getChunkNow((int) Math.floor(destination.x) >> 4,
-                        (int) Math.floor(destination.z) >> 4) == null) {
+                        (int) Math.floor(destination.z) >> 4) == null
+                || !traveler.getMovement().isWithinCombatBoundary(destination)) {
             return null;
         }
         Path path = traveler.getNavigation().createPath(net.minecraft.core.BlockPos.containing(destination), 1);
@@ -567,6 +578,68 @@ public final class TravelerCombat extends Goal {
 
     public boolean usesRangedCombat() {
         return traveler.getProgression().isRanger() || traveler.mana().isMage();
+    }
+
+    /** 炼金术师只有主手真正持近战武器时才近身攻击；空手或持远程武器时改为保持投掷距离。 */
+    public static boolean isAlchemistMeleeWeapon(ItemStack stack) {
+        if (stack.isEmpty() || TravelerRangedCombat.isRangedWeapon(stack)
+                || stack.getItem() instanceof ProjectileWeaponItem) {
+            return false;
+        }
+        return isBerserkerWeapon(stack) || stack.is(Items.TRIDENT) || stack.is(Items.MACE);
+    }
+
+    private boolean alchemistKites() {
+        return traveler.getProgression().isAlchemist() && !isAlchemistMeleeWeapon(traveler.getMainHandItem());
+    }
+
+    private void tickAlchemistKite(LivingEntity target) {
+        traveler.getLookControl().setLookAt(target, 30.0F, 30.0F);
+        double distance = Math.sqrt(traveler.distanceToSqr(target));
+        if (distance >= ALCHEMIST_KITE_MIN && distance <= ALCHEMIST_KITE_MAX) {
+            traveler.getNavigation().stop();
+            repathTicks = 0;
+            unreachableSince = -1;
+            lastProgressTick = now();
+            progressPosition = traveler.position();
+            status = Status.FIGHTING;
+            return;
+        }
+        if (repathTicks > 0) {
+            repathTicks--;
+            return;
+        }
+        repathTicks = ALCHEMIST_KITE_RETREAT;
+        Vec3 horizontal = traveler.position().subtract(target.position());
+        horizontal = new Vec3(horizontal.x, 0.0, horizontal.z);
+        if (horizontal.lengthSqr() < 0.01) {
+            horizontal = new Vec3(1.0, 0.0, 0.0);
+        }
+        horizontal = horizontal.normalize();
+        Vec3 perpendicular = new Vec3(-horizontal.z, 0.0, horizontal.x);
+        Vec3 destination;
+        if (distance < ALCHEMIST_KITE_MIN) {
+            destination = traveler.position().add(horizontal.scale(4.0));
+        } else {
+            destination = target.position().add(horizontal.scale(ALCHEMIST_KITE_IDEAL));
+        }
+        Path path = pathToPoint(destination);
+        if (path == null) {
+            Vec3 side = distance < ALCHEMIST_KITE_MIN
+                    ? traveler.position().add(perpendicular.scale(3.0)).add(horizontal.scale(1.5))
+                    : target.position().add(perpendicular.scale(ALCHEMIST_KITE_IDEAL));
+            path = pathToPoint(side);
+        }
+        if (path != null && traveler.getNavigation().moveTo(path,
+                traveler.getNavigationSpeed(TravelerMovement.SPRINT_SPEED))) {
+            status = Status.FIGHTING;
+            unreachableSince = -1;
+            lastProgressTick = now();
+            progressPosition = traveler.position();
+        } else {
+            traveler.getNavigation().stop();
+            status = Status.UNREACHABLE;
+        }
     }
 
     public boolean canEngage(LivingEntity target) {
@@ -623,6 +696,10 @@ public final class TravelerCombat extends Goal {
         if (target == null || !canEngage(target)
                 || traveler.isPassenger() && !TravelerMounts.isRiding(traveler) || traveler.isLeashed()) {
             traveler.getNavigation().stop();
+            return;
+        }
+        if (alchemistKites()) {
+            tickAlchemistKite(target);
             return;
         }
         if (usesRangedCombat()) {

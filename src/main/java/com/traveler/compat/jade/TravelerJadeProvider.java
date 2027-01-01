@@ -94,7 +94,7 @@ public final class TravelerJadeProvider implements IEntityComponentProvider, ISe
         if (profession == null) return;
         if (profession == Profession.NONE) {
             tooltip.add(Component.translatable("tooltip.traveler.profession.none"));
-        } else if (profession.isCombatProfession()) {
+        } else if (profession.isCombatProfession() || profession == Profession.ALCHEMIST) {
             tooltip.add(Component.translatable("tooltip.traveler.profession.level",
                     Component.translatable("gui.traveler.profession." + profession.id()), data.getInt(LEVEL)));
         } else {
@@ -107,7 +107,7 @@ public final class TravelerJadeProvider implements IEntityComponentProvider, ISe
             tooltip.add(bar(Component.translatable("tooltip.traveler.mana", mana, maxMana),
                     (float) mana / maxMana));
         }
-        if (profession.isCombatProfession()) {
+        if (profession.isCombatProfession() || profession == Profession.ALCHEMIST) {
             int next = data.getInt(NEXT_EXPERIENCE);
             if (next <= 0) {
                 tooltip.add(Component.translatable("tooltip.traveler.experience_max"));
@@ -183,6 +183,7 @@ public final class TravelerJadeProvider implements IEntityComponentProvider, ISe
             case RANCHER -> Items.SHEARS;
             case CHEF -> Items.COOKED_BEEF;
             case BLACKSMITH -> Items.ANVIL;
+            case ALCHEMIST -> Items.BREWING_STAND;
             default -> Items.BOOK;
         };
     }

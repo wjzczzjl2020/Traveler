@@ -7,6 +7,7 @@ import com.traveler.entity.TravelerEntity;
 import com.traveler.entity.TravelerMovement;
 import com.traveler.entity.NecromancerAbility;
 import com.traveler.entity.FrostMageAbility;
+import com.traveler.entity.TravelerProgression;
 import com.traveler.entity.TravelerProgression.BerserkerAbility;
 import com.traveler.entity.TravelerProgression.Profession;
 import com.traveler.entity.TravelerRoster;
@@ -28,8 +29,12 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
@@ -79,7 +84,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private static final Profession[] COMBAT_PROFESSIONS = {Profession.WARRIOR, Profession.RANGER, Profession.BERSERKER,
             Profession.NECROMANCER, Profession.FROST_MAGE};
     private static final Profession[] LIFE_PROFESSIONS = {Profession.FARMER, Profession.FISHER, Profession.LUMBERJACK,
-            Profession.RANCHER, Profession.CHEF, Profession.BLACKSMITH};
+            Profession.RANCHER, Profession.CHEF, Profession.BLACKSMITH, Profession.ALCHEMIST};
     private static final int PROFESSION_CARD_X = 158;
     private static final int PROFESSION_SECTION_WIDTH = 196;
     private static final int COMBAT_CARD_Y = 114;
@@ -158,6 +163,45 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     private int smeltPage;
     @Nullable private TravelerWorksiteNetwork.State smithState;
     private int smithRefreshTicks;
+    private ParchmentButton alchemyEditButton;
+    private ParchmentButton alchemyCancelButton;
+    private ParchmentButton alchemyAddStandButton;
+    private ParchmentButton alchemyAddWaterButton;
+    private ParchmentButton alchemyAddPlotButton;
+    private ParchmentButton alchemyAddTableButton;
+    private ParchmentButton alchemyAddMaterialButton;
+    private ParchmentButton alchemyBrewViewButton;
+    private ParchmentButton alchemyDevicesViewButton;
+    private ParchmentButton alchemyPassiveViewButton;
+    private ParchmentButton alchemyOrdersViewButton;
+    private ParchmentButton alchemyAddOrderButton;
+    private ParchmentButton alchemyOrderBackButton;
+    private ParchmentButton alchemyOrderPrevButton;
+    private ParchmentButton alchemyOrderNextButton;
+    private final ParchmentButton[] alchemyOrderFormButtons = new ParchmentButton[3];
+    private final ParchmentButton[] alchemyOrderChoices = new ParchmentButton[6];
+    private net.minecraft.client.gui.components.EditBox alchemyOrderSearch;
+    private boolean showingAlchemySearch;
+    private String alchemyOrderQuery = "";
+    private int alchemyOrderPage;
+    private TravelerWorksiteSettings.PotionForm alchemyOrderTargetForm = TravelerWorksiteSettings.PotionForm.DRINK;
+    private List<AlchemyOrderChoice> alchemyOrderAllChoices;
+    private List<AlchemyOrderChoice> alchemyOrderResults = List.of();
+    private final ParchmentButton[] alchemyOrderRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_ORDERS];
+    private final ParchmentButton[] alchemyOrderDown = new ParchmentButton[TravelerWorksiteSettings.MAX_ORDERS];
+    private final ParchmentButton[] alchemyOrderUp = new ParchmentButton[TravelerWorksiteSettings.MAX_ORDERS];
+    private final ParchmentButton[] alchemyStandRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_STANDS];
+    private final ParchmentButton[] alchemyWaterRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_WATERS];
+    private final ParchmentButton[] alchemyPlotRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_PLOTS];
+    private final ParchmentButton[] alchemyTableRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_TABLES];
+    private final ParchmentButton[] alchemyMaterialRemove = new ParchmentButton[TravelerWorksiteSettings.MAX_ALCHEMY_MATERIALS];
+    private final ParchmentButton[] alchemyPotionToggle = new ParchmentButton[TravelerWorksiteSettings.MAX_POTIONS];
+    private final ParchmentButton[] alchemyPotionDown = new ParchmentButton[TravelerWorksiteSettings.MAX_POTIONS];
+    private final ParchmentButton[] alchemyPotionUp = new ParchmentButton[TravelerWorksiteSettings.MAX_POTIONS];
+    private static int rememberedAlchemyView;
+    private int alchemyView = rememberedAlchemyView;
+    @Nullable private TravelerWorksiteNetwork.State alchemyState;
+    private int alchemyRefreshTicks;
     private final ParchmentButton[][] ranchAnimalButtons = new ParchmentButton[Animal.values().length][3];
     private final ParchmentButton[] ranchProductionButtons = new ParchmentButton[3];
     @Nullable private TravelerWorksiteNetwork.State ranchState;
@@ -202,6 +246,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 screen.smithState = update;
                 screen.refreshSmeltChoices();
                 screen.updateBlacksmithButtons();
+            } else if (screen.menu.getProfession() == Profession.ALCHEMIST) {
+                screen.alchemyState = update;
+                screen.updateAlchemyButtons();
             } else {
                 return;
             }
@@ -460,9 +507,121 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 }
             });
         }
+        if (selectedTab == TAB_SKILLS) {
+            alchemyEditButton = alchemyButton(376, 212, 144, "alchemy.edit", TravelerWorksiteNetwork.EDIT, -1, "alchemy.edit.hint");
+            alchemyCancelButton = alchemyButton(376, 212, 144, "alchemy.cancel", TravelerWorksiteNetwork.CANCEL, -1, "alchemy.cancel.hint");
+            alchemyAddStandButton = alchemyButton(158, 234, 94, "alchemy.add_stand", TravelerWorksiteNetwork.ADD_STAND, -1, "alchemy.add_stand.hint");
+            alchemyAddWaterButton = alchemyButton(258, 234, 96, "alchemy.add_water", TravelerWorksiteNetwork.ADD_WATER, -1, "alchemy.add_water.hint");
+            alchemyAddPlotButton = alchemyButton(158, 234, 94, "alchemy.add_plot", TravelerWorksiteNetwork.ADD_PLOT, -1, "alchemy.add_plot.hint");
+            alchemyAddTableButton = alchemyButton(258, 234, 96, "alchemy.add_table", TravelerWorksiteNetwork.ADD_TABLE, -1, "alchemy.add_table.hint");
+            alchemyAddMaterialButton = alchemyButton(258, 218, 96, "alchemy.add_material", TravelerWorksiteNetwork.ADD_INPUT, -1, "alchemy.add_material.hint");
+            for (int i = 0; i < alchemyStandRemove.length; i++) {
+                alchemyStandRemove[i] = alchemyButton(232, 132 + i * 13, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_STAND, i, "alchemy.remove.hint");
+            }
+            for (int i = 0; i < alchemyWaterRemove.length; i++) {
+                alchemyWaterRemove[i] = alchemyButton(336, 132 + i * 13, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_WATER, i, "alchemy.remove.hint");
+            }
+            for (int i = 0; i < alchemyPlotRemove.length; i++) {
+                alchemyPlotRemove[i] = alchemyButton(232, 132 + i * 13, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_PLOT, i, "alchemy.remove.hint");
+            }
+            for (int i = 0; i < alchemyTableRemove.length; i++) {
+                alchemyTableRemove[i] = alchemyButton(336, 132 + i * 13, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_TABLE, i, "alchemy.remove.hint");
+            }
+            for (int i = 0; i < alchemyMaterialRemove.length; i++) {
+                alchemyMaterialRemove[i] = alchemyButton(336, 171, 18, "worksite.remove",
+                        TravelerWorksiteNetwork.REMOVE_INPUT, i, "alchemy.remove.hint");
+            }
+            for (int i = 0; i < alchemyPotionToggle.length; i++) {
+                final int series = i;
+                alchemyPotionToggle[i] = addRenderableWidget(new ParchmentButton(leftPos + 394, topPos + 103 + i * 18,
+                        70, 16, Component.empty(), ignored -> requestAlchemyAction(TravelerWorksiteNetwork.POTION_TOGGLE, series),
+                        false, Component.empty()));
+                alchemyPotionDown[i] = addRenderableWidget(new ParchmentButton(leftPos + 468, topPos + 103 + i * 18,
+                        14, 16, Component.literal("-"),
+                        ignored -> requestAlchemyPotionTarget(series, TravelerWorksiteNetwork.POTION_TARGET_DOWN),
+                        false, text("alchemy.target_down.hint")));
+                alchemyPotionUp[i] = addRenderableWidget(new ParchmentButton(leftPos + 500, topPos + 103 + i * 18,
+                        20, 16, Component.literal("+"),
+                        ignored -> requestAlchemyPotionTarget(series, TravelerWorksiteNetwork.POTION_TARGET_UP),
+                        false, text("alchemy.target_up.hint")));
+            }
+            alchemyBrewViewButton = alchemyViewButton(158, 248, 0, "alchemy.view_brew", "alchemy.view_brew.hint");
+            alchemyDevicesViewButton = alchemyViewButton(258, 248, 1, "alchemy.view_devices", "alchemy.view_devices.hint");
+            alchemyPassiveViewButton = alchemyViewButton(158, 263, 2, "alchemy.view_passive", "alchemy.view_passive.hint");
+            alchemyOrdersViewButton = alchemyViewButton(258, 263, 3, "alchemy.view_orders", "alchemy.view_orders.hint");
+            alchemyAddOrderButton = addRenderableWidget(new ParchmentButton(leftPos + 158, topPos + 222, 196, 15,
+                    text("alchemy.search_open"), ignored -> {
+                        if (!canEditAlchemist() || !alchemyDraft()) return;
+                        showingAlchemySearch = true;
+                        refreshAlchemyOrderChoices();
+                        updateAlchemyButtons();
+                    }, false, text("alchemy.search_open.hint")));
+            for (int i = 0; i < alchemyOrderFormButtons.length; i++) {
+                final int formIndex = i;
+                alchemyOrderFormButtons[i] = addRenderableWidget(new ParchmentButton(leftPos + 158 + (i % 3) * 66,
+                        topPos + 119, 64, 12, Component.empty(), ignored -> {
+                            var forms = TravelerWorksiteSettings.PotionForm.values();
+                            if (formIndex >= 0 && formIndex < forms.length) {
+                                alchemyOrderTargetForm = forms[formIndex];
+                                alchemyOrderPage = 0;
+                                refreshAlchemyOrderChoices();
+                                updateAlchemyButtons();
+                            }
+                        }, false, null));
+            }
+            for (int i = 0; i < alchemyOrderChoices.length; i++) {
+                final int row = i;
+                alchemyOrderChoices[i] = addRenderableWidget(new ParchmentButton(leftPos + 180, topPos + 135 + i * 16,
+                        174, 15, Component.empty(), ignored -> clickAlchemyOrderChoice(row), false, null));
+            }
+            alchemyOrderBackButton = addRenderableWidget(new ParchmentButton(leftPos + 158, topPos + 231, 94, 13,
+                    text("alchemy.search_back"), ignored -> {
+                        showingAlchemySearch = false;
+                        updateAlchemyButtons();
+                    }, false, text("alchemy.search_back.hint")));
+            alchemyOrderPrevButton = addRenderableWidget(new ParchmentButton(leftPos + 256, topPos + 231, 18, 13,
+                    Component.literal("<"), ignored -> changeAlchemyOrderPage(-1), false, text("alchemy.search_prev.hint")));
+            alchemyOrderNextButton = addRenderableWidget(new ParchmentButton(leftPos + 334, topPos + 231, 20, 13,
+                    Component.literal(">"), ignored -> changeAlchemyOrderPage(1), false, text("alchemy.search_next.hint")));
+            alchemyOrderSearch = new net.minecraft.client.gui.components.EditBox(font, 162, 106, 188, 10,
+                    text("alchemy.search.hint"));
+            alchemyOrderSearch.setBordered(false);
+            alchemyOrderSearch.setTextColor(INK);
+            alchemyOrderSearch.setMaxLength(40);
+            alchemyOrderSearch.setHint(text("alchemy.search.hint"));
+            alchemyOrderSearch.setValue(alchemyOrderQuery);
+            alchemyOrderSearch.setResponder(value -> {
+                if (!alchemyOrderQuery.equals(value)) {
+                    alchemyOrderQuery = value;
+                    alchemyOrderPage = 0;
+                    refreshAlchemyOrderChoices();
+                    updateAlchemyButtons();
+                }
+            });
+            for (int i = 0; i < alchemyOrderRemove.length; i++) {
+                final int index = i;
+                alchemyOrderDown[i] = addRenderableWidget(new ParchmentButton(leftPos + 270, topPos + 122 + i * 20,
+                        14, 16, Component.literal("-"),
+                        ignored -> requestAlchemyAction(TravelerWorksiteNetwork.ORDER_TARGET_DOWN, index),
+                        false, text("alchemy.target_down.hint")));
+                alchemyOrderUp[i] = addRenderableWidget(new ParchmentButton(leftPos + 308, topPos + 122 + i * 20,
+                        16, 16, Component.literal("+"),
+                        ignored -> requestAlchemyAction(TravelerWorksiteNetwork.ORDER_TARGET_UP, index),
+                        false, text("alchemy.target_up.hint")));
+                alchemyOrderRemove[i] = addRenderableWidget(new ParchmentButton(leftPos + 328, topPos + 122 + i * 20,
+                        22, 16, Component.literal("×"),
+                        ignored -> requestAlchemyAction(TravelerWorksiteNetwork.ORDER_REMOVE, index),
+                        false, text("alchemy.order_remove.hint")));
+            }
+        }
         refreshRanchSettings();
         refreshKitchenSettings();
         refreshBlacksmithSettings();
+        refreshAlchemySettings();
         addRenderableWidget(new ParchmentButton(leftPos + 476, topPos + 15, 48, 14,
                 text("close"), button -> onClose(), false, null));
         updateSlotVisibility();
@@ -654,6 +813,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         updateRanchButtons();
         updateKitchenButtons();
         updateBlacksmithButtons();
+        updateAlchemyButtons();
         for (ParchmentButton button : futureButtons) {
             button.visible = companionPage || rosterPage;
         }
@@ -931,6 +1091,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             saveLifeDraft(smithState, Profession.BLACKSMITH);
             return;
         }
+        if (alchemistSkillsPage() && alchemyDraft() && canSaveLifeDraft(alchemyState)) {
+            saveLifeDraft(alchemyState, Profession.ALCHEMIST);
+            return;
+        }
         selectTab(TAB_WORKSITE);
     }
 
@@ -950,6 +1114,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         for (BlockPos pos : settings.inputs()) if (!selected.contains(screenChunkAt(pos))) return false;
         for (BlockPos pos : settings.processors()) if (!selected.contains(screenChunkAt(pos))) return false;
         for (BlockPos pos : settings.smelters()) if (!selected.contains(screenChunkAt(pos))) return false;
+        for (BlockPos pos : settings.alchemy().plots()) if (!selected.contains(screenChunkAt(pos))) return false;
+        for (BlockPos pos : settings.alchemy().stands()) if (!selected.contains(screenChunkAt(pos))) return false;
+        for (BlockPos pos : settings.alchemy().waters()) if (!selected.contains(screenChunkAt(pos))) return false;
+        for (BlockPos pos : settings.alchemy().tables()) if (!selected.contains(screenChunkAt(pos))) return false;
         return settings.mealOutput() == null || selected.contains(screenChunkAt(settings.mealOutput()));
     }
 
@@ -1151,6 +1319,509 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                         TravelerWorksiteSettings.MAX_SMELT_ITEMS));
         updateSmeltButtons(listView, edit && draft && smithPointsReady(), settings);
         if (show) updateLifeWorksiteButton(smithState, draft);
+    }
+
+    private boolean alchemistSkillsPage() {
+        return selectedTab == TAB_SKILLS && menu.getProfession() == Profession.ALCHEMIST && !menu.isRosterOnly();
+    }
+
+    private boolean alchemyDraft() {
+        return alchemyState != null && !alchemyState.token().equals(TravelerWorksiteNetwork.NO_TOKEN);
+    }
+
+    @Nullable
+    private TravelerWorksites.View boundAlchemy() {
+        return alchemyState == null || alchemyState.bound() == null ? null : alchemyState.sites().stream()
+                .filter(site -> site.id().equals(alchemyState.bound()) && site.profession().equals(Profession.ALCHEMIST.id()))
+                .findFirst().orElse(null);
+    }
+
+    private TravelerWorksiteSettings alchemySettings() {
+        if (alchemyDraft()) return alchemyState.settings();
+        var site = boundAlchemy();
+        return site == null ? TravelerWorksiteSettings.defaults() : site.settings();
+    }
+
+    private boolean canEditAlchemist() {
+        TravelerEntity traveler = menu.getTraveler();
+        return alchemistSkillsPage() && withinEditRange(traveler) && minecraft.player != null
+                && traveler.canManage(minecraft.player);
+    }
+
+    private boolean alchemyPointsReady() {
+        return alchemyDraft() && alchemyState != null && alchemyState.storage() != null && alchemyState.workplace() != null;
+    }
+
+    private void refreshAlchemySettings() {
+        if (!canEditAlchemist()) return;
+        alchemyRefreshTicks = 40;
+        TravelerWorksiteNetwork.request(menu.containerId, TravelerWorksiteNetwork.REFRESH, null,
+                TravelerWorksiteNetwork.NO_TOKEN, Profession.ALCHEMIST.id(), List.of());
+    }
+
+    private ParchmentButton alchemyButton(int x, int y, int width, String label, int action, int index, String hint) {
+        int height = y == 234 || y == 236 || y == 250 ? 12 : 13;
+        return addRenderableWidget(new ParchmentButton(leftPos + x, topPos + y, width, height,
+                text(label), ignored -> requestAlchemyAction(action, index), false, text(hint)));
+    }
+
+    private ParchmentButton alchemyViewButton(int x, int y, int view, String label, String hint) {
+        ParchmentButton button = addRenderableWidget(new ParchmentButton(leftPos + x, topPos + y, 96, 12,
+                text(label), ignored -> {
+                    if (view != 3 || alchemyView != 3) showingAlchemySearch = false;
+                    alchemyView = view;
+                    rememberedAlchemyView = view;
+                    if (view == 3) refreshAlchemyOrderChoices();
+                    updateAlchemyButtons();
+                }, false, text(hint)));
+        button.stateful = true;
+        return button;
+    }
+
+    private record AlchemyOrderChoice(TravelerWorksiteSettings.PotionForm form, ResourceLocation potion,
+            String name, ItemStack icon) { }
+
+    /** 区分同名的普通/延长/强化药水，避免订单搜索与清单里看不出具体是哪一个。 */
+    private static String alchemyPotionLabel(ItemStack icon, ResourceLocation potion) {
+        String name = icon.getHoverName().getString();
+        String path = potion.getPath();
+        String tag = path.startsWith("long_") ? "延长" : path.startsWith("strong_") ? "强化" : "";
+        if (tag.isEmpty() || name.contains(tag)) return name;
+        if ("强化".equals(tag) && (name.contains("II") || name.contains("III"))) return name;
+        return name + "·" + tag;
+    }
+
+    private void refreshAlchemyOrderChoices() {
+        if (alchemyOrderAllChoices == null) {
+            List<AlchemyOrderChoice> all = new ArrayList<>();
+            for (var form : TravelerWorksiteSettings.PotionForm.values()) {
+                for (ResourceLocation id : BuiltInRegistries.POTION.keySet()) {
+                    if ("empty".equals(id.getPath())) continue;
+                    var holder = BuiltInRegistries.POTION.getHolder(ResourceKey.create(Registries.POTION, id));
+                    if (holder.isEmpty()) continue;
+                    ItemStack icon = PotionContents.createItemStack(form.item, holder.get());
+                    all.add(new AlchemyOrderChoice(form, id, alchemyPotionLabel(icon, id), icon));
+                }
+            }
+            all.sort((a, b) -> {
+                int byName = a.name().compareToIgnoreCase(b.name());
+                return byName != 0 ? byName : a.potion().toString().compareTo(b.potion().toString());
+            });
+            alchemyOrderAllChoices = List.copyOf(all);
+        }
+        String query = alchemyOrderQuery.trim().toLowerCase(Locale.ROOT);
+        List<AlchemyOrderChoice> filtered = new ArrayList<>();
+        for (AlchemyOrderChoice choice : alchemyOrderAllChoices) {
+            if (choice.form() != alchemyOrderTargetForm) continue;
+            if (query.isEmpty()
+                    || TravelerPinyin.matches(choice.name(), query)
+                    || choice.potion().toString().toLowerCase(Locale.ROOT).contains(query)) {
+                filtered.add(choice);
+            }
+        }
+        alchemyOrderResults = filtered;
+        alchemyOrderPage = Mth.clamp(alchemyOrderPage, 0, alchemyOrderPages() - 1);
+    }
+
+    private int alchemyOrderPages() {
+        return Math.max(1, Math.ceilDiv(alchemyOrderResults.size(), alchemyOrderChoices.length));
+    }
+
+    private void changeAlchemyOrderPage(int step) {
+        alchemyOrderPage = Mth.clamp(alchemyOrderPage + step, 0, alchemyOrderPages() - 1);
+        updateAlchemyButtons();
+    }
+
+    private void clickAlchemyOrderChoice(int row) {
+        if (!showingAlchemySearch || !canEditAlchemist() || alchemyState == null || !alchemyDraft()) return;
+        int index = alchemyOrderPage * alchemyOrderChoices.length + row;
+        if (index < 0 || index >= alchemyOrderResults.size()) return;
+        AlchemyOrderChoice choice = alchemyOrderResults.get(index);
+        TravelerWorksiteNetwork.requestAlchemyOrderPotion(menu.containerId, alchemyState.draftSite(),
+                alchemyState.token(), choice.form(), choice.potion());
+    }
+
+    private void requestAlchemyAction(int action, int index) {
+        if (!canEditAlchemist() || alchemyState == null) return;
+        var site = boundAlchemy();
+        if (action == TravelerWorksiteNetwork.EDIT ? alchemyDraft() || site == null : !alchemyDraft()) return;
+        TravelerWorksiteNetwork.requestSetting(menu.containerId, action,
+                alchemyDraft() ? alchemyState.draftSite() : site.id(), alchemyState.token(),
+                Profession.ALCHEMIST.id(), List.of(), index);
+    }
+
+    private void requestAlchemyPotionTarget(int series, int action) {
+        if (alchemyState == null) return;
+        var rules = alchemyState.settings().alchemy().potions();
+        ResourceLocation potion = TravelerProgression.ALCHEMY_POTION_SERIES.get(series);
+        for (int i = 0; i < rules.size(); i++) {
+            if (rules.get(i).potion().equals(potion)) {
+                requestAlchemyAction(action, i);
+                return;
+            }
+        }
+    }
+
+    private void updateAlchemyButtons() {
+        if (alchemyEditButton == null) return;
+        boolean show = alchemistSkillsPage();
+        boolean edit = canEditAlchemist();
+        boolean draft = alchemyDraft();
+        var settings = alchemySettings();
+        var alchemy = settings.alchemy();
+        var site = boundAlchemy();
+        boolean configure = show && draft;
+        boolean brewView = show && alchemyView == 0;
+        boolean devicesView = show && alchemyView == 1;
+        boolean ordersView = show && alchemyView == 3;
+        boolean searchView = ordersView && showingAlchemySearch;
+        alchemyEditButton.visible = show && !draft && site != null;
+        alchemyEditButton.active = edit && site != null && minecraft.level != null
+                && site.dimension().equals(minecraft.level.dimension().location());
+        alchemyCancelButton.visible = show && draft;
+        alchemyCancelButton.active = edit && draft;
+        alchemyBrewViewButton.visible = alchemyDevicesViewButton.visible = alchemyPassiveViewButton.visible
+                = alchemyOrdersViewButton.visible = show;
+        alchemyBrewViewButton.active = alchemyDevicesViewButton.active = alchemyPassiveViewButton.active
+                = alchemyOrdersViewButton.active = show;
+        alchemyBrewViewButton.selected = alchemyView == 0;
+        alchemyDevicesViewButton.selected = alchemyView == 1;
+        alchemyPassiveViewButton.selected = alchemyView == 2;
+        alchemyOrdersViewButton.selected = alchemyView == 3;
+        alchemyAddOrderButton.visible = ordersView && !showingAlchemySearch && configure;
+        alchemyAddOrderButton.active = edit && configure && ordersView && !showingAlchemySearch
+                && alchemy.orders().size() < TravelerWorksiteSettings.MAX_ORDERS;
+        alchemyAddOrderButton.explanation = Component.empty().append(text("alchemy.search_open")).append("\n")
+                .append(text(!draft ? "alchemy.toggle.edit"
+                        : alchemy.orders().size() >= TravelerWorksiteSettings.MAX_ORDERS
+                                ? "alchemy.order_limit_hint" : "alchemy.search_open.hint"));
+        boolean orderRowMode = ordersView && !showingAlchemySearch;
+        for (int i = 0; i < alchemyOrderRemove.length; i++) {
+            boolean shown = orderRowMode && i < alchemy.orders().size();
+            var order = shown ? alchemy.orders().get(i) : null;
+            alchemyOrderRemove[i].visible = alchemyOrderDown[i].visible = alchemyOrderUp[i].visible = shown;
+            alchemyOrderRemove[i].active = edit && configure && shown;
+            alchemyOrderDown[i].active = alchemyOrderDown[i].visible && edit && configure
+                    && order.target() > TravelerWorksiteSettings.MIN_POTION_TARGET;
+            alchemyOrderUp[i].active = alchemyOrderUp[i].visible && edit && configure
+                    && order.target() < TravelerWorksiteSettings.MAX_POTION_TARGET;
+        }
+        if (!searchView && alchemyOrderSearch != null) alchemyOrderSearch.setFocused(false);
+        alchemyOrderBackButton.visible = alchemyOrderPrevButton.visible = alchemyOrderNextButton.visible = searchView;
+        alchemyOrderBackButton.active = searchView;
+        alchemyOrderPrevButton.active = searchView && alchemyOrderPage > 0;
+        alchemyOrderNextButton.active = searchView && alchemyOrderPage + 1 < alchemyOrderPages();
+        if (searchView && alchemyOrderResults.isEmpty() && alchemyOrderQuery.isEmpty() && alchemyOrderAllChoices == null) {
+            refreshAlchemyOrderChoices();
+        }
+        var forms = TravelerWorksiteSettings.PotionForm.values();
+        for (int i = 0; i < alchemyOrderFormButtons.length; i++) {
+            var button = alchemyOrderFormButtons[i];
+            boolean validForm = i < forms.length;
+            button.visible = searchView && validForm;
+            button.stateful = true;
+            button.selected = validForm && forms[i] == alchemyOrderTargetForm;
+            if (validForm) {
+                var form = forms[i];
+                button.setMessage(text("alchemy.form." + form.id));
+                button.active = searchView && edit && draft;
+                button.explanation = Component.empty().append(text("alchemy.form." + form.id)).append("\n")
+                        .append(text("alchemy.form." + form.id + ".hint"));
+            }
+        }
+        for (int i = 0; i < alchemyOrderChoices.length; i++) {
+            var button = alchemyOrderChoices[i];
+            int index = alchemyOrderPage * alchemyOrderChoices.length + i;
+            boolean visible = searchView && index < alchemyOrderResults.size();
+            button.visible = visible;
+            if (!visible) continue;
+            AlchemyOrderChoice choice = alchemyOrderResults.get(index);
+            boolean exists = alchemy.orderIndex(choice.form(), choice.potion()) >= 0;
+            boolean full = !exists && alchemy.orders().size() >= TravelerWorksiteSettings.MAX_ORDERS;
+            button.stateful = button.selected = exists;
+            button.setMessage(Component.literal((exists ? "[✓] " : "[+] ") + choice.name()));
+            button.active = edit && configure && !exists && !full;
+            Component hint = exists ? text("alchemy.search.exists")
+                    : full ? text("alchemy.search.full")
+                    : !draft ? text(site == null ? "alchemy.unbound" : "alchemy.toggle.edit") : !edit ? text("behavior.too_far") : text("alchemy.search.add_hint");
+            button.explanation = Component.empty().append(choice.icon().getHoverName())
+                    .append("\n").append(choice.potion().toString()).append("\n").append(hint);
+        }
+        alchemyAddStandButton.visible = alchemyAddWaterButton.visible = brewView && configure;
+        alchemyAddStandButton.active = edit && configure && alchemy.stands().size() < TravelerWorksiteSettings.MAX_STANDS;
+        alchemyAddWaterButton.active = edit && configure && alchemy.waters().size() < TravelerWorksiteSettings.MAX_WATERS;
+        for (int i = 0; i < alchemyStandRemove.length; i++) {
+            alchemyStandRemove[i].visible = brewView && configure && i < alchemy.stands().size();
+            alchemyStandRemove[i].active = edit && configure;
+        }
+        for (int i = 0; i < alchemyWaterRemove.length; i++) {
+            alchemyWaterRemove[i].visible = brewView && configure && i < alchemy.waters().size();
+            alchemyWaterRemove[i].active = edit && configure;
+        }
+        alchemyAddPlotButton.visible = alchemyAddTableButton.visible = alchemyAddMaterialButton.visible = devicesView && configure;
+        alchemyAddPlotButton.active = edit && configure && alchemy.plots().size() < TravelerWorksiteSettings.MAX_PLOTS;
+        alchemyAddTableButton.active = edit && configure && alchemy.tables().size() < TravelerWorksiteSettings.MAX_TABLES;
+        alchemyAddMaterialButton.active = edit && configure
+                && settings.inputs().size() < TravelerWorksiteSettings.MAX_ALCHEMY_MATERIALS;
+        for (int i = 0; i < alchemyPlotRemove.length; i++) {
+            alchemyPlotRemove[i].visible = devicesView && configure && i < alchemy.plots().size();
+            alchemyPlotRemove[i].active = edit && configure;
+        }
+        for (int i = 0; i < alchemyTableRemove.length; i++) {
+            alchemyTableRemove[i].visible = devicesView && configure && i < alchemy.tables().size();
+            alchemyTableRemove[i].active = edit && configure;
+        }
+        for (int i = 0; i < alchemyMaterialRemove.length; i++) {
+            alchemyMaterialRemove[i].visible = devicesView && configure && i < settings.inputs().size();
+            alchemyMaterialRemove[i].active = edit && configure;
+        }
+        int level = menu.getProfessionLevel();
+        for (int i = 0; i < alchemyPotionToggle.length; i++) {
+            ResourceLocation series = TravelerProgression.ALCHEMY_POTION_SERIES.get(i);
+            var rule = alchemy.rule(series);
+            int required = TravelerProgression.alchemyPotionUnlockLevel(series);
+            boolean unlocked = level >= required;
+            var toggle = alchemyPotionToggle[i];
+            toggle.visible = show && !searchView;
+            toggle.stateful = true;
+            toggle.selected = rule != null;
+            toggle.setMessage(Component.literal((rule != null ? "[x] " : "[ ] ")
+                    + text("alchemy.potion." + series.getPath()).getString()));
+            boolean canAdd = rule != null || unlocked && alchemy.potions().size() < TravelerWorksiteSettings.MAX_POTIONS;
+            toggle.active = edit && draft && canAdd;
+            Component potionName = TravelerWorksiteSettings.splashPotionStack(series).getHoverName();
+            Component state = rule != null
+                    ? Component.translatable("gui.traveler.alchemy.toggle_registered", rule.target())
+                    : unlocked ? text("alchemy.toggle.add")
+                    : Component.translatable("gui.traveler.alchemy.toggle_locked", required);
+            Component hint = !canEditAlchemist() ? text("behavior.too_far")
+                    : !draft ? text(site == null ? "alchemy.unbound" : "alchemy.toggle.edit")
+                    : rule != null ? text("alchemy.toggle.remove")
+                    : !unlocked ? Component.translatable("gui.traveler.alchemy.toggle_locked", required)
+                    : alchemy.potions().size() >= TravelerWorksiteSettings.MAX_POTIONS
+                            ? Component.translatable("gui.traveler.alchemy.toggle_limit", TravelerWorksiteSettings.MAX_POTIONS)
+                            : text("alchemy.toggle.add");
+            toggle.explanation = Component.empty().append(potionName).append("\n").append(state)
+                    .append("\n").append(hint);
+            var down = alchemyPotionDown[i];
+            var up = alchemyPotionUp[i];
+            down.visible = up.visible = show && !searchView && rule != null;
+            down.active = edit && draft && rule != null
+                    && rule.target() > TravelerWorksiteSettings.MIN_POTION_TARGET;
+            up.active = edit && draft && rule != null
+                    && rule.target() < TravelerWorksiteSettings.MAX_POTION_TARGET;
+        }
+        if (show) updateLifeWorksiteButton(alchemyState, draft);
+    }
+
+    private void renderAlchemySkillsPage(GuiGraphics graphics) {
+        var settings = alchemySettings();
+        var site = boundAlchemy();
+        drawFitted(graphics, text(alchemyView == 3
+                ? showingAlchemySearch ? "alchemy.search_title" : "alchemy.orders_title"
+                : alchemyView == 2 ? "alchemy.passives_title"
+                : alchemyView == 1 ? "alchemy.devices_title" : "alchemy.title"), 158, 88, 196, INK);
+        graphics.hLine(158, 354, 100, RULE);
+        if (alchemyView == 2) {
+            renderAlchemyPassives(graphics);
+        } else if (alchemyView == 3 && showingAlchemySearch) {
+            renderAlchemyOrderSearch(graphics);
+        } else if (alchemyView == 3) {
+            renderAlchemyOrders(graphics, settings);
+        } else {
+            drawFitted(graphics, text(alchemyState == null ? "alchemy.loading"
+                    : alchemyDraft() ? "alchemy.draft" : site == null ? "alchemy.unbound" : "alchemy.bound"),
+                    158, 105, 196, MUTED);
+            if (alchemyView == 0) renderAlchemyBrewPoints(graphics, settings);
+            else renderAlchemyDevicePoints(graphics, settings);
+        }
+        if (alchemyView == 3 && showingAlchemySearch) renderAlchemyOrderSelection(graphics, settings);
+        else renderAlchemyCarryList(graphics, settings);
+        Component statusText = text("worksite.status." + menu.getWorkStatus().name().toLowerCase(Locale.ROOT));
+        var statusLines = font.split(statusText, 144);
+        for (int i = 0; i < Math.min(2, statusLines.size()); i++) {
+            graphics.drawString(font, statusLines.get(i), 376, 228 + i * 10, INK, false);
+        }
+    }
+
+    private static ItemStack alchemyOrderStack(TravelerWorksiteSettings.PotionOrder order) {
+        return BuiltInRegistries.POTION.getHolder(ResourceKey.create(Registries.POTION, order.potion()))
+                .map(holder -> PotionContents.createItemStack(order.form().item, holder))
+                .orElse(ItemStack.EMPTY);
+    }
+
+    private void renderAlchemyOrders(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        var orders = settings.alchemy().orders();
+        drawFitted(graphics, text("alchemy.orders_hint"), 158, 105, 196, MUTED);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_ORDERS; i++) {
+            int rowY = 121 + i * 20;
+            drawRounded(graphics, 158, rowY - 1, 196, 18, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i >= orders.size()) continue;
+            var order = orders.get(i);
+            ItemStack icon = alchemyOrderStack(order);
+            graphics.renderItem(icon, 160, rowY);
+            drawFitted(graphics, Component.literal(alchemyPotionLabel(icon, order.potion())), 178, rowY + 4, 90, INK);
+            drawCentered(graphics, Component.literal(Integer.toString(order.target())), 296, rowY + 4, 20, INK);
+        }
+    }
+
+    private void renderAlchemyOrderSearch(GuiGraphics graphics) {
+        drawRounded(graphics, 158, 103, 196, 15, alchemyOrderSearch != null && alchemyOrderSearch.isFocused()
+                ? 0xFFF2DFAC : 0xFFE6D4B0);
+        if (alchemyOrderSearch != null) alchemyOrderSearch.render(graphics, -1, -1, 0);
+        int start = alchemyOrderPage * alchemyOrderChoices.length;
+        for (int i = 0; i < alchemyOrderChoices.length && start + i < alchemyOrderResults.size(); i++) {
+            graphics.renderItem(alchemyOrderResults.get(start + i).icon(), 160, 135 + i * 16);
+        }
+        if (alchemyOrderResults.isEmpty()) {
+            drawCentered(graphics, text(alchemyOrderQuery.trim().isEmpty() ? "alchemy.search_empty" : "alchemy.search_no_match"),
+                    256, 176, 192, MUTED);
+        }
+        drawCentered(graphics, Component.literal((alchemyOrderPage + 1) + " / " + alchemyOrderPages()),
+                304, 234, 56, INK);
+    }
+
+    private void renderAlchemyOrderSelection(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        var orders = settings.alchemy().orders();
+        drawFitted(graphics, Component.translatable("gui.traveler.alchemy.orders_selected", orders.size(),
+                TravelerWorksiteSettings.MAX_ORDERS), 376, 88, 144, INK);
+        graphics.hLine(376, 520, 100, RULE);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_ORDERS; i++) {
+            int rowY = 103 + i * 18;
+            drawRounded(graphics, 376, rowY, 144, 16, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i >= orders.size()) continue;
+            var order = orders.get(i);
+            ItemStack icon = alchemyOrderStack(order);
+            graphics.renderItem(icon, 378, rowY);
+            drawFitted(graphics, Component.literal(alchemyPotionLabel(icon, order.potion())), 396, rowY + 3, 86, INK);
+            drawFitted(graphics, Component.literal("×" + order.target()), 484, rowY + 3, 34, MUTED);
+        }
+    }
+
+    private void renderAlchemyBrewPoints(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        var alchemy = settings.alchemy();
+        drawFitted(graphics, text("alchemy.stands"), 158, 119, 94, INK);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_STANDS; i++) {
+            int y = 132 + i * 13;
+            drawRounded(graphics, 158, y - 2, 94, 12, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i < alchemy.stands().size()) {
+                BlockPos pos = alchemy.stands().get(i);
+                drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                        161, y, 68, MUTED);
+            }
+        }
+        drawFitted(graphics, text("alchemy.waters"), 258, 119, 96, INK);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_WATERS; i++) {
+            int y = 132 + i * 13;
+            drawRounded(graphics, 258, y - 2, 96, 12, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i < alchemy.waters().size()) {
+                BlockPos pos = alchemy.waters().get(i);
+                drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                        261, y, 72, MUTED);
+            }
+        }
+    }
+
+    private void renderAlchemyDevicePoints(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        var alchemy = settings.alchemy();
+        drawFitted(graphics, text("alchemy.plots"), 158, 119, 94, INK);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_PLOTS; i++) {
+            int y = 132 + i * 13;
+            drawRounded(graphics, 158, y - 2, 94, 12, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i < alchemy.plots().size()) {
+                BlockPos pos = alchemy.plots().get(i);
+                drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                        161, y, 68, MUTED);
+            }
+        }
+        drawFitted(graphics, text("alchemy.tables"), 258, 119, 96, INK);
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_TABLES; i++) {
+            int y = 132 + i * 13;
+            drawRounded(graphics, 258, y - 2, 96, 12, i % 2 == 0 ? 0x55BEA47A : 0x33BEA47A);
+            if (i < alchemy.tables().size()) {
+                BlockPos pos = alchemy.tables().get(i);
+                drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                        261, y, 72, MUTED);
+            }
+        }
+        drawFitted(graphics, text("alchemy.material"), 258, 161, 96, INK);
+        drawRounded(graphics, 258, 171, 96, 12, 0x55BEA47A);
+        if (!settings.inputs().isEmpty()) {
+            BlockPos pos = settings.inputs().getFirst();
+            drawFitted(graphics, Component.literal(pos.getX() + ", " + pos.getY() + ", " + pos.getZ()),
+                    261, 173, 72, MUTED);
+        }
+        drawFitted(graphics, text("alchemy.storage"), 258, 190, 96, INK);
+        drawRounded(graphics, 258, 200, 96, 12, 0x55BEA47A);
+        BlockPos storagePos = alchemyDraft() && alchemyState != null ? alchemyState.storage()
+                : boundAlchemy() == null ? null : boundAlchemy().storage();
+        if (storagePos != null) {
+            drawFitted(graphics, Component.literal(storagePos.getX() + ", " + storagePos.getY() + ", " + storagePos.getZ()),
+                    261, 202, 72, MUTED);
+        }
+    }
+
+    private static final String[] ALCHEMY_PASSIVE_KEYS = {"cooldown", "potions", "efficiency", "mastery"};
+    private static final int[] ALCHEMY_PASSIVE_LEVELS = {1, 1,
+            TravelerProgression.ALCHEMY_EFFICIENCY_UNLOCK_LEVEL, TravelerProgression.ALCHEMY_MASTERY_UNLOCK_LEVEL};
+    private static final int ALCHEMY_PASSIVE_TOP = 116;
+    private static final int ALCHEMY_PASSIVE_STEP = 30;
+    private static final int ALCHEMY_PASSIVE_HEIGHT = 26;
+
+    private Component alchemyPassiveSummary(int index) {
+        int level = menu.getProfessionLevel();
+        return index == 0
+                ? Component.translatable("gui.traveler.alchemy.passive.cooldown_value",
+                        TravelerProgression.alchemyThrowCooldownTicks(Math.max(1, level)) / 20)
+                : text("alchemy.passive." + ALCHEMY_PASSIVE_KEYS[index] + ".summary");
+    }
+
+    private Component alchemyPassiveTooltip(int index) {
+        int level = menu.getProfessionLevel();
+        boolean active = level >= ALCHEMY_PASSIVE_LEVELS[index];
+        return Component.empty()
+                .append(text("alchemy.passive." + ALCHEMY_PASSIVE_KEYS[index]))
+                .append(" · ")
+                .append(text(active ? "alchemy.passive.active" : "alchemy.passive.locked"))
+                .append("\n")
+                .append(alchemyPassiveSummary(index));
+    }
+
+    private void renderAlchemyPassives(GuiGraphics graphics) {
+        int level = menu.getProfessionLevel();
+        drawFitted(graphics, Component.translatable("gui.traveler.alchemy.level", level,
+                TravelerProgression.MAX_PROFESSION_LEVEL), 158, 105, 196, MUTED);
+        for (int i = 0; i < ALCHEMY_PASSIVE_KEYS.length; i++) {
+            int y = ALCHEMY_PASSIVE_TOP + i * ALCHEMY_PASSIVE_STEP;
+            boolean active = level >= ALCHEMY_PASSIVE_LEVELS[i];
+            drawRounded(graphics, 158, y, 196, ALCHEMY_PASSIVE_HEIGHT, BORDER);
+            drawRounded(graphics, 159, y + 1, 194, ALCHEMY_PASSIVE_HEIGHT - 2, active ? 0xFFF2DFAC : 0xFFE6D4B0);
+            drawFitted(graphics, text("alchemy.passive." + ALCHEMY_PASSIVE_KEYS[i]), 163, y + 8, 116, active ? INK : MUTED);
+            drawRight(graphics, text(active ? "alchemy.passive.active" : "alchemy.passive.locked"),
+                    350, y + 8, 46, active ? 0xFF3F6B3A : MUTED);
+        }
+    }
+
+    private void renderAlchemyCarryList(GuiGraphics graphics, TravelerWorksiteSettings settings) {
+        var alchemy = settings.alchemy();
+        drawFitted(graphics, Component.translatable("gui.traveler.alchemy.carry", alchemy.potions().size(),
+                TravelerWorksiteSettings.MAX_POTIONS), 376, 88, 144, INK);
+        graphics.hLine(376, 520, 100, RULE);
+        int level = menu.getProfessionLevel();
+        for (int i = 0; i < TravelerWorksiteSettings.MAX_POTIONS; i++) {
+            ResourceLocation series = TravelerProgression.ALCHEMY_POTION_SERIES.get(i);
+            var rule = alchemy.rule(series);
+            int rowY = 103 + i * 18;
+            graphics.renderItem(TravelerWorksiteSettings.splashPotionStack(series), 376, rowY);
+            if (rule != null) {
+                drawCentered(graphics, Component.literal(Integer.toString(rule.target())), 491, rowY + 4, 16, INK);
+            } else if (level < TravelerProgression.alchemyPotionUnlockLevel(series)) {
+                drawCentered(graphics, Component.literal("Lv" + TravelerProgression.alchemyPotionUnlockLevel(series)),
+                        491, rowY + 4, 20, MUTED);
+            } else {
+                drawCentered(graphics, Component.literal("—"), 491, rowY + 4, 16, MUTED);
+            }
+        }
     }
 
     private boolean ranchSkillsPage() {
@@ -1810,6 +2481,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             renderBlacksmithSkillsPage(graphics);
             return;
         }
+        if (menu.getProfession() == Profession.ALCHEMIST) {
+            renderAlchemySkillsPage(graphics);
+            return;
+        }
         drawFitted(graphics, text("profession.life.title"), 158, 88, 196, INK);
         graphics.hLine(158, 354, 100, RULE);
         drawRounded(graphics, 164, 112, 184, 84, BORDER);
@@ -2038,7 +2713,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
     }
 
     private static int professionColumns(Profession[] professions) {
-        return 3;
+        return professions.length > 6 ? 4 : 3;
     }
 
     private static int professionCardWidth(Profession[] professions) {
@@ -2091,6 +2766,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             case RANCHER -> Items.SHEARS;
             case CHEF -> Items.COOKED_BEEF;
             case BLACKSMITH -> Items.ANVIL;
+            case ALCHEMIST -> Items.BREWING_STAND;
             default -> Items.BOOK;
         });
         graphics.renderItem(item, x + (size - 16) / 2, y + (size - 16) / 2);
@@ -2220,6 +2896,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             case RANCHER -> TravelerMenu.CHANGE_TO_RANCHER;
             case CHEF -> TravelerMenu.CHANGE_TO_CHEF;
             case BLACKSMITH -> TravelerMenu.CHANGE_TO_BLACKSMITH;
+            case ALCHEMIST -> TravelerMenu.CHANGE_TO_ALCHEMIST;
             default -> -1;
         };
         if (command >= 0) {
@@ -2610,7 +3287,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 text("overview.status." + entry.status().name().toLowerCase(Locale.ROOT))), 24, 63, 164, MUTED);
         renderHealthBar(graphics, entry.health(), entry.maxHealth());
         Component profession = text("profession." + entry.profession());
-        drawFitted(graphics, Profession.fromId(entry.profession()).isLifeProfession() ? profession
+        drawFitted(graphics, !leveledProfession(Profession.fromId(entry.profession())) ? profession
                 : Component.translatable("gui.traveler.profession.level", profession, entry.level()),
                 376, 50, 144, INK);
         drawFitted(graphics, Component.literal(entry.dimension().toString()), 376, 63, 144, MUTED);
@@ -2773,6 +3450,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         if (ranchSkillsPage() && --ranchRefreshTicks <= 0) refreshRanchSettings();
         if (kitchenSkillsPage() && --kitchenRefreshTicks <= 0) refreshKitchenSettings();
         if (blacksmithSkillsPage() && --smithRefreshTicks <= 0) refreshBlacksmithSettings();
+        if (alchemistSkillsPage() && --alchemyRefreshTicks <= 0) refreshAlchemySettings();
         if (screenMessageTicks > 0) {
             screenMessageTicks--;
         }
@@ -3127,10 +3805,15 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             renderResourceBar(graphics, 61, menu.getMana(), menu.getMaxMana(), true,
                     Component.translatable("gui.traveler.mana", menu.getMana(), menu.getMaxMana()));
         }
-        drawFitted(graphics, menu.getProfession().isLifeProfession() ? professionText()
+        drawFitted(graphics, !leveledProfession(menu.getProfession()) ? professionText()
                 : Component.translatable("gui.traveler.profession.level", professionText(), menu.getProfessionLevel()),
                 376, 50, 144, INK);
         drawFitted(graphics, experienceText(), 376, 63, 144, MUTED);
+    }
+
+    /** 有等级成长曲线的职业：战斗职业与炼金术师。 */
+    private static boolean leveledProfession(Profession profession) {
+        return profession.isCombatProfession() || profession == Profession.ALCHEMIST;
     }
 
     private Component professionText() {
@@ -3141,7 +3824,7 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         if (menu.getProfession() == Profession.NONE) {
             return text("growth.no_profession");
         }
-        if (menu.getProfession().isLifeProfession()) {
+        if (menu.getProfession().isLifeProfession() && menu.getProfession() != Profession.ALCHEMIST) {
             return text("profession.life.growth");
         }
         int nextLevelExperience = menu.getNextLevelExperience();
@@ -3522,12 +4205,43 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
                 return button == lifeWorksiteButton && !button.active ? text("behavior.too_far") : button.explanation;
             }
         }
-        if (kitchenSkillsPage() || blacksmithSkillsPage()) {
+        if (kitchenSkillsPage() || blacksmithSkillsPage() || alchemistSkillsPage()) {
             for (var child : children()) {
                 if (child instanceof ParchmentButton button && button.visible && button.explanation != null
                         && inside(mouseX, mouseY, button.getX(), button.getY(), button.getWidth(), button.getHeight())) {
                     return button.explanation;
                 }
+            }
+        }
+        if (alchemistSkillsPage()) {
+            int ax = mouseX - leftPos;
+            int ay = mouseY - topPos;
+            if (alchemyView == 2) {
+                for (int i = 0; i < ALCHEMY_PASSIVE_KEYS.length; i++) {
+                    int cardY = ALCHEMY_PASSIVE_TOP + i * ALCHEMY_PASSIVE_STEP;
+                    if (inside(ax, ay, 158, cardY, 196, ALCHEMY_PASSIVE_HEIGHT)) return alchemyPassiveTooltip(i);
+                }
+            }
+            if (alchemyView == 3 && !showingAlchemySearch) {
+                var orders = alchemySettings().alchemy().orders();
+                for (int i = 0; i < orders.size(); i++) {
+                    int rowY = 121 + i * 20;
+                    if (inside(ax, ay, 158, rowY - 1, 196, 18)) {
+                        var order = orders.get(i);
+                        return Component.translatable("gui.traveler.alchemy.order_tip",
+                                alchemyOrderStack(order).getHoverName(), order.target());
+                    }
+                }
+            }
+            if (inside(ax, ay, 376, 86, 144, 16) || inside(ax, ay, 376, 192, 144, 14)) {
+                return text("alchemy.list_hint");
+            }
+            if (inside(ax, ay, 376, 226, 144, 24)) {
+                Component statusText = text("worksite.status." + menu.getWorkStatus().name().toLowerCase(Locale.ROOT));
+                var site = boundAlchemy();
+                return site == null ? statusText
+                        : Component.empty().append(statusText).append("\n")
+                                .append(Component.literal(site.dimension().getPath()));
             }
         }
         for (ParchmentButton[] row : ranchAnimalButtons) {
@@ -3676,6 +4390,16 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             smeltSearch.mouseClicked(logicalX - leftPos, logicalY - topPos, button);
             return true;
         }
+        if (button == 0 && selectedTab == TAB_SKILLS && alchemyView == 3 && showingAlchemySearch
+                && alchemistSkillsPage() && alchemyOrderSearch != null
+                && inside(logicalX - leftPos, logicalY - topPos, 158, 103, 196, 15)) {
+            if (!alchemyOrderSearch.isFocused()) {
+                setFocused(alchemyOrderSearch);
+                alchemyOrderSearch.setFocused(true);
+            }
+            alchemyOrderSearch.mouseClicked(logicalX - leftPos, logicalY - topPos, button);
+            return true;
+        }
         int renderToggle = curioToggleAt(logicalX, logicalY);
         if (button == 0 && renderToggle >= 0 && menu.getCarried().isEmpty()) {
             TravelerNetwork.requestCurioRender(menu.containerId, TravelerMenu.SLOT_COUNT + renderToggle);
@@ -3687,6 +4411,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             }
             if (button == 0 && selectedTab == TAB_SKILLS && smeltSearch != null && smeltSearch.isFocused()) {
                 smeltSearch.setFocused(false);
+            }
+            if (button == 0 && selectedTab == TAB_SKILLS && alchemyOrderSearch != null && alchemyOrderSearch.isFocused()) {
+                alchemyOrderSearch.setFocused(false);
             }
             for (net.minecraft.client.gui.components.events.GuiEventListener child : children()) {
                 if (child.mouseClicked(logicalX, logicalY, button)) {
@@ -3704,6 +4431,9 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             }
             if (smeltSearch != null && smeltSearch.isFocused()) {
                 smeltSearch.setFocused(false);
+            }
+            if (alchemyOrderSearch != null && alchemyOrderSearch.isFocused()) {
+                alchemyOrderSearch.setFocused(false);
             }
             if (button == 0 && selectedTab == TAB_SKILLS) {
                 if (menu.getProfession() == Profession.NECROMANCER) {
@@ -3834,6 +4564,14 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
             }
             if (smeltSearch.keyPressed(keyCode, scanCode, modifiers)) return true;
         }
+        if (alchemyOrderSearch != null && alchemyOrderSearch.isFocused() && alchemistSkillsPage()
+                && alchemyView == 3 && showingAlchemySearch) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                alchemyOrderSearch.setFocused(false);
+                return true;
+            }
+            if (alchemyOrderSearch.keyPressed(keyCode, scanCode, modifiers)) return true;
+        }
         if (legionOpen) {
             if (contractName != null && contractName.isFocused()) {
                 if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
@@ -3866,6 +4604,10 @@ public class TravelerScreen extends AbstractContainerScreen<TravelerMenu> {
         }
         if (smeltSearch != null && smeltSearch.isFocused() && blacksmithSkillsPage() && showingSmeltList) {
             return smeltSearch.charTyped(codePoint, modifiers);
+        }
+        if (alchemyOrderSearch != null && alchemyOrderSearch.isFocused() && alchemistSkillsPage()
+                && alchemyView == 3 && showingAlchemySearch) {
+            return alchemyOrderSearch.charTyped(codePoint, modifiers);
         }
         if (legionOpen && contractName != null && contractName.isFocused()) return contractName.charTyped(codePoint, modifiers);
         return pendingProfession != null || dismissTarget != null || biographyOpen || super.charTyped(codePoint, modifiers);

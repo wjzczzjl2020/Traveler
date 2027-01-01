@@ -49,7 +49,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class TravelerWorksites extends SavedData {
     private static final String DATA_NAME = "traveler_worksites";
-    private static final int DATA_VERSION = 9;
+    private static final int DATA_VERSION = 11;
     private static final int RANCH_TARGET_VERSION = 6;
     private static final int SETUP_RADIUS = 4;
     private static final Factory<TravelerWorksites> FACTORY = new Factory<>(TravelerWorksites::new, TravelerWorksites::load);
@@ -362,7 +362,10 @@ public final class TravelerWorksites extends SavedData {
                 && (!site.profession.equals(TravelerProgression.Profession.CHEF.id())
                     || site.settings.processors().contains(pos))
                 && (!site.profession.equals(TravelerProgression.Profession.BLACKSMITH.id())
-                    || site.settings.processors().contains(pos) || site.settings.smelters().contains(pos));
+                    || site.settings.processors().contains(pos) || site.settings.smelters().contains(pos))
+                && (!site.profession.equals(TravelerProgression.Profession.ALCHEMIST.id())
+                    || site.settings.alchemy().plots().contains(pos) || site.settings.alchemy().stands().contains(pos)
+                    || site.settings.alchemy().waters().contains(pos) || site.settings.alchemy().tables().contains(pos));
     }
 
     public List<View> views(ServerPlayer player) {
@@ -435,7 +438,7 @@ public final class TravelerWorksites extends SavedData {
             settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), site.settings.animals(),
                     settings.inputs(), settings.processors(), settings.mealOutput(), site.settings.shearing(),
                     site.settings.eggCollection(), site.settings.eggHatching(), site.settings.cookedMeals(),
-                    settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                    settings.repairThreshold(), settings.smelters(), settings.smeltItems(), settings.alchemy());
         }
         settings = normalizeChefSettings(profession.id(), storage, settings);
         if (chunks.isEmpty() || chunks.size() > TravelerConfig.WORKSITE_CHUNK_LIMIT.get()) {
@@ -577,6 +580,31 @@ public final class TravelerWorksites extends SavedData {
         return "";
     }
 
+    /** 炼金订单完成后自动移除指定序号的玩家订单（按从大到小排列的序号逐项删除）。 */
+    public boolean removeAlchemyOrders(TravelerEntity traveler, List<Integer> indexes) {
+        if (!(traveler.level() instanceof ServerLevel level) || indexes == null || indexes.isEmpty()) return false;
+        UUID character = traveler.getCharacterId().orElse(null);
+        Worksite site = character == null ? null : siteFor(character);
+        Member member = site == null || character == null ? null : site.members.get(character);
+        if (site == null || member == null || !member.entity.equals(traveler.getUUID())
+                || !site.dimension.equals(level.dimension())
+                || !site.profession.equals(TravelerProgression.Profession.ALCHEMIST.id())
+                || traveler.getProgression().getProfession() != TravelerProgression.Profession.ALCHEMIST) {
+            return false;
+        }
+        var settings = site.settings;
+        List<TravelerWorksiteSettings.PotionOrder> orders = new ArrayList<>(settings.alchemy().orders());
+        List<TravelerWorksiteSettings.PotionOrder> kept = new ArrayList<>();
+        Set<Integer> drop = new HashSet<>(indexes);
+        for (int i = 0; i < orders.size(); i++) {
+            if (!drop.contains(i)) kept.add(orders.get(i));
+        }
+        if (kept.size() == orders.size()) return false;
+        site.settings = settings.withAlchemy(settings.alchemy().withOrders(kept));
+        setDirty();
+        return true;
+    }
+
     public String configureRanch(ServerPlayer player, TravelerEntity traveler, UUID siteId, int action, int index) {
         UUID character = traveler.getCharacterId().orElse(null);
         Worksite site = character == null ? null : siteFor(character);
@@ -611,7 +639,8 @@ public final class TravelerWorksites extends SavedData {
         }
         site.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), rules,
                 settings.inputs(), settings.processors(), settings.mealOutput(), shearing, eggCollection, eggHatching,
-                settings.cookedMeals(), settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                settings.cookedMeals(), settings.repairThreshold(), settings.smelters(), settings.smeltItems(),
+                settings.alchemy());
         for (Member worker : site.members.values()) {
             TravelerEntity loaded = findLoaded(player.server, worker.entity);
             if (loaded != null) {
@@ -884,7 +913,8 @@ public final class TravelerWorksites extends SavedData {
     }
 
     private static boolean lifeSettings(String profession) {
-        return profession.equals("rancher") || profession.equals("chef") || profession.equals("blacksmith");
+        return profession.equals("rancher") || profession.equals("chef") || profession.equals("blacksmith")
+                || profession.equals("alchemist");
     }
 
     private static long chunkAt(BlockPos pos) {
@@ -895,6 +925,11 @@ public final class TravelerWorksites extends SavedData {
         List<BlockPos> points = new ArrayList<>(settings.inputs());
         points.addAll(settings.processors());
         points.addAll(settings.smelters());
+        TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+        points.addAll(alchemy.plots());
+        points.addAll(alchemy.stands());
+        points.addAll(alchemy.waters());
+        points.addAll(alchemy.tables());
         if (settings.ranchMin() != null) points.add(settings.ranchMin());
         if (settings.ranchMax() != null) points.add(settings.ranchMax());
         if (settings.mealOutput() != null) points.add(settings.mealOutput());
@@ -956,7 +991,39 @@ public final class TravelerWorksites extends SavedData {
         if (profession.equals("blacksmith")) {
             if (settings.processors().isEmpty() || !settings.processors().contains(workplace)
                     || settings.mealOutput() != null) return "life_settings";
-        } else if (!settings.smelters().isEmpty() || !settings.smeltItems().isEmpty()) {
+        } else if (profession.equals("alchemist")) {
+            if (!settings.smelters().isEmpty() || !settings.smeltItems().isEmpty()
+                    || !settings.processors().isEmpty() || settings.mealOutput() != null) return "life_settings";
+            TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+            if (alchemy.plots().size() > TravelerWorksiteSettings.MAX_PLOTS) return "plot_limit";
+            if (alchemy.stands().size() > TravelerWorksiteSettings.MAX_STANDS) return "stand_limit";
+            if (alchemy.waters().size() > TravelerWorksiteSettings.MAX_WATERS) return "water_limit";
+            if (alchemy.tables().size() > TravelerWorksiteSettings.MAX_TABLES) return "table_limit";
+            if (alchemy.potions().size() > TravelerWorksiteSettings.MAX_POTIONS) return "potion_limit";
+            if (settings.inputs().size() > TravelerWorksiteSettings.MAX_ALCHEMY_MATERIALS) return "material_limit";
+            if (new HashSet<>(alchemy.plots()).size() != alchemy.plots().size()
+                    || new HashSet<>(alchemy.stands()).size() != alchemy.stands().size()
+                    || new HashSet<>(alchemy.waters()).size() != alchemy.waters().size()
+                    || new HashSet<>(alchemy.tables()).size() != alchemy.tables().size()) return "container_overlap";
+            Set<ResourceLocation> potions = new HashSet<>();
+            for (TravelerWorksiteSettings.PotionRule rule : alchemy.potions()) {
+                if (!TravelerProgression.isAlchemyPotionSeries(rule.potion())
+                        || rule.target() < TravelerWorksiteSettings.MIN_POTION_TARGET
+                        || rule.target() > TravelerWorksiteSettings.MAX_POTION_TARGET
+                        || !potions.add(rule.potion())) return "potion_invalid";
+            }
+            if (alchemy.orders().size() > TravelerWorksiteSettings.MAX_ORDERS) return "order_limit";
+            Set<String> orders = new HashSet<>();
+            for (TravelerWorksiteSettings.PotionOrder order : alchemy.orders()) {
+                if (order.potion() == null || order.target() < TravelerWorksiteSettings.MIN_POTION_TARGET
+                        || order.target() > TravelerWorksiteSettings.MAX_POTION_TARGET
+                        || !net.minecraft.core.registries.BuiltInRegistries.POTION.getOptional(
+                                ResourceKey.create(Registries.POTION, order.potion())).isPresent()
+                        || !orders.add(order.form().name() + "|" + order.potion())) return "order_invalid";
+            }
+            if (alchemy.stands().isEmpty() || !alchemy.stands().contains(workplace)) return "life_settings";
+        } else if (!settings.smelters().isEmpty() || !settings.smeltItems().isEmpty()
+                || !settings.alchemy().isEmpty()) {
             return "life_settings";
         }
         if ((settings.ranchMin() == null) != (settings.ranchMax() == null)
@@ -979,6 +1046,19 @@ public final class TravelerWorksites extends SavedData {
             if (!chunks.contains(chunkAt(point))) return "life_settings";
         }
         for (BlockPos point : settings.smelters()) {
+            if (!chunks.contains(chunkAt(point))) return "life_settings";
+        }
+        TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+        for (BlockPos point : alchemy.plots()) {
+            if (!chunks.contains(chunkAt(point))) return "life_settings";
+        }
+        for (BlockPos point : alchemy.stands()) {
+            if (!chunks.contains(chunkAt(point))) return "life_settings";
+        }
+        for (BlockPos point : alchemy.waters()) {
+            if (!chunks.contains(chunkAt(point))) return "life_settings";
+        }
+        for (BlockPos point : alchemy.tables()) {
             if (!chunks.contains(chunkAt(point))) return "life_settings";
         }
         if (settings.mealOutput() != null && !chunks.contains(chunkAt(settings.mealOutput()))) return "meal_output";
@@ -1045,6 +1125,21 @@ public final class TravelerWorksites extends SavedData {
                 BlockState state = level.getBlockState(point);
                 if ((!state.is(Blocks.FURNACE) && !state.is(Blocks.BLAST_FURNACE))
                         || !(level.getBlockEntity(point) instanceof AbstractFurnaceBlockEntity)) return "smelter";
+            }
+        }
+        if (view.profession().equals(TravelerProgression.Profession.ALCHEMIST.id())) {
+            TravelerWorksiteSettings.Alchemy alchemy = view.settings().alchemy();
+            for (BlockPos point : alchemy.stands()) {
+                if (!level.getBlockState(point).is(Blocks.BREWING_STAND)) return "brew_stand";
+            }
+            for (BlockPos point : alchemy.waters()) {
+                if (!TravelerWorksiteSettings.isAlchemyWaterSource(level.getBlockState(point))) return "water_source";
+            }
+            for (BlockPos point : alchemy.tables()) {
+                if (!level.getBlockState(point).is(Blocks.CRAFTING_TABLE)) return "crafting_table";
+            }
+            for (BlockPos point : alchemy.plots()) {
+                if (!level.getBlockState(point).is(Blocks.SOUL_SAND)) return "plot";
             }
         }
         Set<BlockPos> storageParts = new HashSet<>();
@@ -1218,7 +1313,8 @@ public final class TravelerWorksites extends SavedData {
                             settings = new TravelerWorksiteSettings(settings.ranchMin(), top, settings.animals(),
                                     settings.inputs(), settings.processors(), settings.mealOutput(), settings.shearing(),
                                     settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
-                                    settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                                    settings.repairThreshold(), settings.smelters(), settings.smeltItems(),
+                                    settings.alchemy());
                             data.setDirty();
                         }
                     }
@@ -1351,11 +1447,57 @@ public final class TravelerWorksites extends SavedData {
                 }
             }
         }
+        TravelerWorksiteSettings.Alchemy alchemy = TravelerWorksiteSettings.Alchemy.EMPTY;
+        if (version >= 10) {
+            if (!compoundList(tag, "Plots", TravelerWorksiteSettings.MAX_PLOTS)
+                    || !compoundList(tag, "Stands", TravelerWorksiteSettings.MAX_STANDS)
+                    || !compoundList(tag, "Waters", TravelerWorksiteSettings.MAX_WATERS)
+                    || !compoundList(tag, "Tables", TravelerWorksiteSettings.MAX_TABLES)
+                    || !compoundList(tag, "Potions", TravelerWorksiteSettings.MAX_POTIONS)) return null;
+            List<BlockPos> plots = readSettingPoints(tag.getList("Plots", Tag.TAG_COMPOUND), dimension);
+            List<BlockPos> stands = readSettingPoints(tag.getList("Stands", Tag.TAG_COMPOUND), dimension);
+            List<BlockPos> waters = readSettingPoints(tag.getList("Waters", Tag.TAG_COMPOUND), dimension);
+            List<BlockPos> tables = readSettingPoints(tag.getList("Tables", Tag.TAG_COMPOUND), dimension);
+            if (plots == null || stands == null || waters == null || tables == null) return null;
+            List<TravelerWorksiteSettings.PotionRule> potions = new ArrayList<>();
+            ListTag rulesTag = tag.getList("Potions", Tag.TAG_COMPOUND);
+            Set<ResourceLocation> seenPotions = new HashSet<>();
+            for (int index = 0; index < rulesTag.size(); index++) {
+                CompoundTag entry = rulesTag.getCompound(index);
+                if (!entry.contains("Potion", Tag.TAG_STRING) || !entry.contains("Target", Tag.TAG_INT)) return null;
+                ResourceLocation potion = ResourceLocation.tryParse(entry.getString("Potion"));
+                int target = entry.getInt("Target");
+                if (potion == null || !TravelerProgression.isAlchemyPotionSeries(potion)
+                        || target < TravelerWorksiteSettings.MIN_POTION_TARGET
+                        || target > TravelerWorksiteSettings.MAX_POTION_TARGET
+                        || !seenPotions.add(potion)) return null;
+                potions.add(new TravelerWorksiteSettings.PotionRule(potion, target));
+            }
+            List<TravelerWorksiteSettings.PotionOrder> orders = new ArrayList<>();
+            if (version >= 11 && tag.contains("Orders")) {
+                if (!compoundList(tag, "Orders", TravelerWorksiteSettings.MAX_ORDERS)) return null;
+                ListTag ordersTag = tag.getList("Orders", Tag.TAG_COMPOUND);
+                Set<String> seenOrders = new HashSet<>();
+                for (int index = 0; index < ordersTag.size(); index++) {
+                    CompoundTag entry = ordersTag.getCompound(index);
+                    if (!entry.contains("Form", Tag.TAG_STRING) || !entry.contains("Potion", Tag.TAG_STRING)
+                            || !entry.contains("Target", Tag.TAG_INT)) return null;
+                    var form = TravelerWorksiteSettings.PotionForm.fromId(entry.getString("Form"));
+                    ResourceLocation potion = ResourceLocation.tryParse(entry.getString("Potion"));
+                    int target = entry.getInt("Target");
+                    if (form == null || potion == null || target < TravelerWorksiteSettings.MIN_POTION_TARGET
+                            || target > TravelerWorksiteSettings.MAX_POTION_TARGET
+                            || !seenOrders.add(form.name() + "|" + potion)) return null;
+                    orders.add(new TravelerWorksiteSettings.PotionOrder(form, potion, target));
+                }
+            }
+            alchemy = new TravelerWorksiteSettings.Alchemy(plots, stands, waters, tables, potions, orders);
+        }
         return new TravelerWorksiteSettings(ranchMin, ranchMax, animals, inputs, processors, output,
                 !tag.contains("Shearing") || tag.getBoolean("Shearing"),
                 !tag.contains("EggCollection") || tag.getBoolean("EggCollection"),
                 tag.contains("EggHatching") ? tag.getBoolean("EggHatching") : TravelerConfig.RANCH_EGG_HATCHING.get(),
-                cookedMeals, repairThreshold, smelters, smeltItems);
+                cookedMeals, repairThreshold, smelters, smeltItems, alchemy);
     }
 
     private static boolean compoundList(CompoundTag tag, String key, int maximum) {
@@ -1420,6 +1562,36 @@ public final class TravelerWorksites extends SavedData {
         ListTag smeltItems = new ListTag();
         for (ResourceLocation item : settings.smeltItems()) smeltItems.add(StringTag.valueOf(item.toString()));
         tag.put("SmeltItems", smeltItems);
+        TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+        ListTag plots = new ListTag();
+        for (BlockPos point : alchemy.plots()) plots.add(writePosition(dimension, point));
+        tag.put("Plots", plots);
+        ListTag stands = new ListTag();
+        for (BlockPos point : alchemy.stands()) stands.add(writePosition(dimension, point));
+        tag.put("Stands", stands);
+        ListTag waters = new ListTag();
+        for (BlockPos point : alchemy.waters()) waters.add(writePosition(dimension, point));
+        tag.put("Waters", waters);
+        ListTag tables = new ListTag();
+        for (BlockPos point : alchemy.tables()) tables.add(writePosition(dimension, point));
+        tag.put("Tables", tables);
+        ListTag potions = new ListTag();
+        for (TravelerWorksiteSettings.PotionRule rule : alchemy.potions()) {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("Potion", rule.potion().toString());
+            entry.putInt("Target", rule.target());
+            potions.add(entry);
+        }
+        tag.put("Potions", potions);
+        ListTag orders = new ListTag();
+        for (TravelerWorksiteSettings.PotionOrder order : alchemy.orders()) {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("Form", order.form().id);
+            entry.putString("Potion", order.potion().toString());
+            entry.putInt("Target", order.target());
+            orders.add(entry);
+        }
+        tag.put("Orders", orders);
         return tag;
     }
 

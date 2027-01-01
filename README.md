@@ -18,7 +18,7 @@ Fight together
 - They block with shields, pursue targets, disengage, and catch up safely when you retreat, even across dimensions.
 
 Put them to work
-- Assign life profession companions to a work area and they will farm, fish, chop trees, ranch, cook, repair gear, or smelt materials automatically.
+- Assign life profession companions to a work area and they will farm, fish, chop trees, ranch, cook, repair gear, smelt materials, or run an alchemy workshop automatically.
 - Finished goods are delivered to the storage container you choose.
 - Broken tools are replaced from spare supplies, and companions pause safely when their inventory is full.
 
@@ -47,6 +47,7 @@ Combat professions grow from level 1 to level 16 and become stronger along their
 - Rancher: Breeds and culls livestock, shears sheep, and collects eggs.
 - Chef: Cooks with furnaces and smokers, and supplies meals to hungry companions. The cooking list can be searched by name, item ID, or Chinese pinyin. With Farmer's Delight installed, chefs also use cooking pots and cutting boards.
 - Blacksmith: Repairs damaged equipment at anvils and smelts materials in registered furnaces and blast furnaces. The blacksmith hammer is a pickaxe-type weapon that can mine and attack.
+- Alchemist: Grows nether wart, brews potions automatically for player requests, and throws buff potions to the player in combat.
 
 Life profession companions only defend themselves. They do not join active combat and cannot be reassigned to another profession.
 
@@ -72,7 +73,7 @@ Sneak and left-click air to toggle all nearby companions between Follow and Leis
 ## Other features
 
 - Companion archive: view the location, status, and equipment of all recruited companions.
-- Companion biography: open it from the character screen to see days served, kill counts, and records of recruitment, first travels to other dimensions, first defeats, deaths, and revivals. The timeline has no entry limit and can be scrolled with the mouse wheel.
+- Companion biography: open it from the character screen to see days served, kill counts, and records of recruitment, first travels to other dimensions, first defeats, deaths, and revivals.
 - Companion renaming: use the Name button next to the name on the character screen. Names can be up to 32 English letters or 16 Chinese characters.
 - Revival: after a companion falls, consume a Totem of Undying to bring them back.
 - Cosmetic armor: dress companions in appearance gear without changing their stats.
@@ -88,7 +89,7 @@ Sneak and left-click air to toggle all nearby companions between Follow and Leis
 3. Put the mod jar into your mods folder.
 4. Java 21 is required.
 
-Single-player and dedicated servers are both supported. The downloaded file is named traveler-1.21.1-1.3.1.jar.
+Single-player and dedicated servers are both supported. The downloaded file is named traveler-1.21.1-1.4.0.jar.
 
 ## Optional compatibility
 
@@ -119,4 +120,4 @@ Yes. All checks run on the server side, so it is safe for multiplayer servers.
 - Expand mod integrations so companions work with more modded food, farming, storage, and adventure systems.
 - Keep improving companion AI and everyday quality-of-life interactions.
 
-Traveler 1.3.1 - Minecraft 1.21.1 - NeoForge
+Traveler 1.4.0 - Minecraft 1.21.1 - NeoForge

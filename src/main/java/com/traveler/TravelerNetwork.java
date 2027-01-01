@@ -38,7 +38,7 @@ public final class TravelerNetwork {
     }
 
     public static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("48");
+        PayloadRegistrar registrar = event.registrar("51");
         registrar.playToClient(ServantModel.TYPE, ServantModel.CODEC, (model, context) -> {
             if (FMLEnvironment.dist == Dist.CLIENT) context.enqueueWork(() -> com.traveler.client.ServantModels.receive(model));
         });

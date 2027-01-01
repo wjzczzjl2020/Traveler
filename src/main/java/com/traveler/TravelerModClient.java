@@ -76,6 +76,8 @@ public final class TravelerModClient {
         event.registerEntityRenderer(TravelerRegistries.TRAVELER_FISHING_HOOK.get(),
                 com.traveler.client.TravelerFishingHookRenderer::new);
         event.registerEntityRenderer(TravelerRegistries.CHAIR_SEAT.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(TravelerRegistries.ALCHEMY_POTION.get(),
+                net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(TravelerRegistries.RICOCHET_ARROW.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerEntityRenderer(TravelerRegistries.RICOCHET_SPECTRAL_ARROW.get(),
                 net.minecraft.client.renderer.entity.NoopRenderer::new);

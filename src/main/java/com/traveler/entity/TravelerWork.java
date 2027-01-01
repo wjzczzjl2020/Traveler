@@ -1,5 +1,6 @@
 package com.traveler.entity;
 
+import com.traveler.worksite.TravelerAlchemy;
 import com.traveler.worksite.TravelerCooking;
 import com.traveler.worksite.TravelerRanching;
 import com.traveler.worksite.TravelerSmithing;
@@ -43,13 +44,20 @@ public final class TravelerWork extends Goal {
         SMITH_NO_REPAIR, SMITH_NO_MATERIALS, SMITH_TAKING, SMITH_WORKING, SMITH_RECHECK, SMITH_RETURNING,
         SMITH_STORAGE_FULL, SMITH_NO_HAMMER,
         SMITH_SMELT_WAITING, SMITH_NO_SMELT_INPUT, SMITH_NO_FUEL, SMITH_FURNACE_BUSY,
-        SMITH_SMELT_STORAGE_FULL, SMITH_SMELT_TAKING, SMITH_SMELT_WORKING
+        SMITH_SMELT_STORAGE_FULL, SMITH_SMELT_TAKING, SMITH_SMELT_WORKING,
+        ALCHEMIST_IDLE, ALCHEMIST_NO_LIST, ALCHEMIST_NO_STANDS, ALCHEMIST_NO_SEEDS, ALCHEMIST_NO_WATER,
+        ALCHEMIST_NO_TABLE, ALCHEMIST_NO_BOTTLES, ALCHEMIST_NO_MATERIALS, ALCHEMIST_NO_FUEL,
+        ALCHEMIST_TAKING, ALCHEMIST_RETURNING, ALCHEMIST_PLANTING, ALCHEMIST_HARVESTING,
+        ALCHEMIST_FILLING, ALCHEMIST_CRAFTING, ALCHEMIST_LOADING, ALCHEMIST_BREW_WAITING,
+        ALCHEMIST_COLLECTING, ALCHEMIST_RECHECK, ALCHEMIST_STORAGE_FULL, ALCHEMIST_DEPOSITING,
+        ALCHEMIST_WAIT_GLASS
     }
 
     private final TravelerEntity traveler;
     private final TravelerWorkInventory inventory;
     private final TravelerCooking cooking;
     private final TravelerSmithing smithing;
+    private final TravelerAlchemy alchemy;
     private static final long TARGET_DEFER_TICKS = 200L;
     private final Map<TravelerWorkTasks.Target, Long> deferredTargets = new HashMap<>();
     private Status status = Status.INACTIVE;
@@ -81,11 +89,16 @@ public final class TravelerWork extends Goal {
         inventory = new TravelerWorkInventory(traveler);
         cooking = new TravelerCooking(traveler, inventory);
         smithing = new TravelerSmithing(traveler, inventory);
+        alchemy = new TravelerAlchemy(traveler, inventory);
         setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
     }
 
     public TravelerWorkInventory getInventory() {
         return inventory;
+    }
+
+    public com.traveler.worksite.TravelerAlchemy getAlchemy() {
+        return alchemy;
     }
 
     /** 铁匠当前计划、搬运位或待回箱物品中是否持有匹配工单签名的装备。 */
@@ -98,6 +111,7 @@ public final class TravelerWork extends Goal {
         tag.put("Inventory", inventory.save());
         tag.put("Cooking", cooking.save());
         tag.put("Smithing", smithing.save());
+        tag.put("Alchemy", alchemy.save());
         tag.putInt("RetryTicks", retryTicks);
         tag.putBoolean("ReturningCargo", returningCargo);
         tag.putBoolean("ReturningToWork", returningToWork || traveler.isSleeping()
@@ -119,10 +133,12 @@ public final class TravelerWork extends Goal {
     public void load(CompoundTag tag) {
         cooking.interrupt();
         smithing.interrupt();
+        alchemy.interrupt();
         deferredTargets.clear();
         inventory.load(tag.getCompound("Inventory"));
         cooking.load(tag.getCompound("Cooking"));
         smithing.load(tag.getCompound("Smithing"));
+        alchemy.load(tag.getCompound("Alchemy"));
         retryTicks = Math.clamp(tag.getInt("RetryTicks"), 0, 200);
         returningCargo = tag.getBoolean("ReturningCargo");
         returningToWork = tag.getBoolean("ReturningToWork");
@@ -156,7 +172,8 @@ public final class TravelerWork extends Goal {
     private boolean lifeSetupProfession() {
         var profession = traveler.getProgression().getProfession();
         return profession == TravelerProgression.Profession.RANCHER || profession == TravelerProgression.Profession.CHEF
-                || profession == TravelerProgression.Profession.BLACKSMITH;
+                || profession == TravelerProgression.Profession.BLACKSMITH
+                || profession == TravelerProgression.Profession.ALCHEMIST;
     }
 
     private boolean farmer() {
@@ -180,7 +197,7 @@ public final class TravelerWork extends Goal {
     }
 
     private boolean hasTask() {
-        return target != null || cooking.hasTask() || smithing.hasTask()
+        return target != null || cooking.hasTask() || smithing.hasTask() || alchemy.hasTask()
                 || traveler.level() instanceof ServerLevel
                 && (ranching().has(traveler) || ranching().requested(traveler));
     }
@@ -200,12 +217,13 @@ public final class TravelerWork extends Goal {
         return TravelerSchedule.evening(traveler);
     }
 
-    /** 农民、伐木工、牧场工使用 18 格回箱阈值与停工后回箱规则。 */
+    /** 农民、伐木工、牧场工与炼金术师使用 18 格回箱阈值与停工后回箱规则。 */
     private boolean bulkCarrier() {
         var profession = traveler.getProgression().getProfession();
         return profession == TravelerProgression.Profession.FARMER
                 || profession == TravelerProgression.Profession.LUMBERJACK
-                || profession == TravelerProgression.Profession.RANCHER;
+                || profession == TravelerProgression.Profession.RANCHER
+                || profession == TravelerProgression.Profession.ALCHEMIST;
     }
 
     private boolean returnCargoDue() {
@@ -282,6 +300,7 @@ public final class TravelerWork extends Goal {
         TravelerWorkScheduler.cancel(traveler);
         cooking.interrupt();
         smithing.interrupt();
+        alchemy.interrupt();
         deferredTargets.clear();
         if (target != null) {
             TravelerWorkAction action = TravelerWorkAction.get(target.kind());
@@ -347,7 +366,7 @@ public final class TravelerWork extends Goal {
         }
         if (night()) {
             if (isEveningDeliveryPending()) {
-                if (target != null || cooking.hasTask() || smithing.hasTask()) releaseTask();
+                if (target != null || cooking.hasTask() || smithing.hasTask() || alchemy.hasTask()) releaseTask();
                 returningCargo = true;
                 tickStorage();
                 if (!inventory.hasCargo()) {
@@ -375,6 +394,15 @@ public final class TravelerWork extends Goal {
         }
         if (traveler.getProgression().getProfession() == TravelerProgression.Profession.BLACKSMITH) {
             tickBlacksmith();
+            return;
+        }
+        if (traveler.getProgression().getProfession() == TravelerProgression.Profession.ALCHEMIST) {
+            if (retryTicks > 0) return;
+            if (returningToWork) {
+                if (!idleAtWorkplace(Status.WAITING)) return;
+                returningToWork = false;
+            }
+            alchemy.tick(this::approachWorkBlock, this::waitFor);
             return;
         }
         if (returningToWork) {
@@ -987,6 +1015,10 @@ public final class TravelerWork extends Goal {
             smithing.interrupt();
             generation++;
         }
+        if (alchemy.hasTask()) {
+            alchemy.interrupt();
+            generation++;
+        }
         if (traveler.level() instanceof ServerLevel
                 && (ranching().has(traveler) || ranching().requested(traveler))) {
             ranching().release(traveler);
@@ -1333,6 +1365,7 @@ public final class TravelerWork extends Goal {
     private void failPath() {
         if (status == Status.CHEF_RETURNING && destination != null) cooking.skipBlockedReturn(destination);
         if (status == Status.SMITH_RETURNING && destination != null) smithing.skipBlockedReturn(destination);
+        if (status == Status.ALCHEMIST_RETURNING && destination != null) alchemy.skipBlockedReturn(destination);
         if (traveler.level() instanceof ServerLevel && target != null && status != Status.RETURNING_STORAGE) {
             deferTarget(target);
         }

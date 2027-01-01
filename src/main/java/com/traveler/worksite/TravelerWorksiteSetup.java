@@ -14,19 +14,27 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 public final class TravelerWorksiteSetup {
     private static final Map<UUID, Draft> DRAFTS = new HashMap<>();
 
-    private enum Selection { NONE, STORAGE, WORKPLACE, RANCH_FIRST, RANCH_SECOND, INPUT, PROCESSOR, OUTPUT, SMELTER }
+    private enum Selection { NONE, STORAGE, WORKPLACE, RANCH_FIRST, RANCH_SECOND, INPUT, PROCESSOR, OUTPUT, SMELTER,
+        PLOT, STAND, WATER, TABLE }
 
     public static final class Draft {
         public final UUID token = UUID.randomUUID();
@@ -145,12 +153,16 @@ public final class TravelerWorksiteSetup {
         Draft draft = current(player, null);
         if (draft == null) return false;
         var level = player.serverLevel();
+        if (draft.profession == Profession.ALCHEMIST && draft.selection == Selection.WATER) {
+            BlockPos water = waterPick(player, pos);
+            if (water != null) pos = water;
+        }
         if (!selectable(player, pos)) {
             message(player, "point_unavailable");
             return true;
         }
         if (draft.profession == Profession.RANCHER || draft.profession == Profession.CHEF
-                || draft.profession == Profession.BLACKSMITH) {
+                || draft.profession == Profession.BLACKSMITH || draft.profession == Profession.ALCHEMIST) {
             return selectLifeBlock(player, draft, pos);
         }
         boolean farmer = draft.profession == Profession.FARMER;
@@ -210,6 +222,55 @@ public final class TravelerWorksiteSetup {
                 && player.canInteractWithBlock(pos, 0.0) && level.mayInteract(player, pos);
     }
 
+    /**
+     * 水源选点解析：右键水面时原版射线会穿过水方块命中水底/池边，导致登记的坐标不是水源。
+     * 优先用含流体射线找到视线内的水源方块/盛水炼药锅；否则在点击位置上方及周围 3×3×3 找最近的水源。
+     */
+    @Nullable
+    private static BlockPos waterPick(ServerPlayer player, BlockPos clicked) {
+        ServerLevel level = player.serverLevel();
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.calculateViewVector(player.getXRot(), player.getYRot())
+                .scale(player.blockInteractionRange() + 1.0));
+        BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, player));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            BlockPos pos = hit.getBlockPos();
+            if (selectable(player, pos) && TravelerWorksiteSettings.isAlchemyWaterSource(level.getBlockState(pos))) return pos;
+        }
+        BlockPos best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (int dy = 0; dy <= 3; dy++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    BlockPos candidate = clicked.offset(dx, dy, dz);
+                    if (!TravelerWorksiteSettings.isAlchemyWaterSource(level.getBlockState(candidate))
+                            || !selectable(player, candidate)) continue;
+                    double dist = eye.distanceToSqr(Vec3.atCenterOf(candidate));
+                    if (dist < bestDist) {
+                        bestDist = dist;
+                        best = candidate;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /** 视线内直接点水面（原版方块射线 MISS 时不触发 RightClickBlock）时的水源选点入口。 */
+    public static boolean selectWaterInSight(ServerPlayer player) {
+        Draft draft = current(player, null);
+        if (draft == null || draft.profession != Profession.ALCHEMIST || draft.selection != Selection.WATER) return false;
+        ServerLevel level = player.serverLevel();
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.calculateViewVector(player.getXRot(), player.getYRot())
+                .scale(player.blockInteractionRange() + 1.0));
+        BlockHitResult hit = level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.ANY, player));
+        if (hit.getType() != HitResult.Type.BLOCK) return false;
+        BlockPos pos = hit.getBlockPos();
+        if (!TravelerWorksiteSettings.isAlchemyWaterSource(level.getBlockState(pos))) return false;
+        return selectBlock(player, pos);
+    }
+
     private static boolean selectionContainer(ServerPlayer player, BlockPos pos) {
         ServerLevel level = player.serverLevel();
         return !(level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity)
@@ -231,6 +292,10 @@ public final class TravelerWorksiteSetup {
     private static boolean selectLifeBlock(ServerPlayer player, Draft draft, BlockPos pos) {
         TravelerWorksiteSettings settings = draft.settings;
         boolean blacksmith = draft.profession == Profession.BLACKSMITH;
+        boolean alchemist = draft.profession == Profession.ALCHEMIST;
+        if (alchemist && (draft.selection == Selection.PROCESSOR || draft.selection == Selection.OUTPUT
+                || draft.selection == Selection.SMELTER || draft.selection == Selection.RANCH_FIRST
+                || draft.selection == Selection.RANCH_SECOND)) return true;
         switch (draft.selection) {
             case NONE -> { return false; }
             case STORAGE -> {
@@ -244,11 +309,28 @@ public final class TravelerWorksiteSetup {
                 }
                 draft.selection = draft.profession == Profession.RANCHER ? Selection.RANCH_FIRST : Selection.WORKPLACE;
                 message(player, draft.profession == Profession.RANCHER ? "select_ranch_first"
-                        : blacksmith ? "select_anvil" : "select_workplace");
+                        : alchemist ? "select_brew_stand" : blacksmith ? "select_anvil" : "select_workplace");
                 return true;
             }
             case WORKPLACE -> {
-                if (blacksmith) {
+                if (alchemist) {
+                    if (!player.serverLevel().getBlockState(pos).is(Blocks.BREWING_STAND)) {
+                        message(player, "brew_stand");
+                        return true;
+                    }
+                    draft.workplace = pos.immutable();
+                    TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+                    if (!alchemy.stands().contains(pos)) {
+                        if (alchemy.stands().size() >= TravelerWorksiteSettings.MAX_STANDS) {
+                            message(player, "stand_limit");
+                            draft.workplace = null;
+                            return true;
+                        }
+                        List<BlockPos> stands = new ArrayList<>(alchemy.stands());
+                        stands.add(pos.immutable());
+                        draft.settings = settings.withAlchemy(alchemy.withStands(stands));
+                    }
+                } else if (blacksmith) {
                     if (!isAnvil(player.serverLevel(), pos)) {
                         message(player, "anvil");
                         return true;
@@ -271,7 +353,7 @@ public final class TravelerWorksiteSetup {
                 draft.settings = new TravelerWorksiteSettings(pos, null, settings.animals(), settings.inputs(),
                         settings.processors(), settings.mealOutput(), settings.shearing(),
                         settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
-                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems(), settings.alchemy());
                 draft.selection = Selection.RANCH_SECOND;
                 message(player, "select_ranch_second");
                 return true;
@@ -295,7 +377,7 @@ public final class TravelerWorksiteSetup {
                 draft.settings = new TravelerWorksiteSettings(min, max, settings.animals(), settings.inputs(),
                         settings.processors(), settings.mealOutput(), settings.shearing(),
                         settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
-                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems(), settings.alchemy());
                 draft.workplace = min;
             }
             case INPUT -> {
@@ -303,10 +385,13 @@ public final class TravelerWorksiteSetup {
                     message(player, "storage");
                     return true;
                 }
-                if (settings.inputs().size() >= TravelerWorksiteSettings.MAX_INPUTS) {
-                    message(player, "input_limit");
+                int inputLimit = alchemist ? TravelerWorksiteSettings.MAX_ALCHEMY_MATERIALS
+                        : TravelerWorksiteSettings.MAX_INPUTS;
+                if (settings.inputs().size() >= inputLimit) {
+                    message(player, alchemist ? "material_limit" : "input_limit");
                     return true;
                 }
+                // 炼金术师允许材料箱与炼金箱（储存箱）为同一个容器，即两箱合并。
                 if (settings.mealOutput() != null && overlaps(player, pos, settings.mealOutput())
                         || settings.inputs().stream().anyMatch(input -> overlaps(player, pos, input))
                         || blacksmith && draft.storage != null && overlaps(player, pos, draft.storage)) {
@@ -316,6 +401,82 @@ public final class TravelerWorksiteSetup {
                 List<BlockPos> inputs = new ArrayList<>(settings.inputs());
                 inputs.add(pos.immutable());
                 draft.settings = settings.withInputs(inputs);
+            }
+            case PLOT -> {
+                if (!alchemist) return true;
+                if (!player.serverLevel().getBlockState(pos).is(Blocks.SOUL_SAND)) {
+                    message(player, "plot");
+                    return true;
+                }
+                TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+                if (alchemy.plots().contains(pos)) {
+                    message(player, "container_overlap");
+                    return true;
+                }
+                if (alchemy.plots().size() >= TravelerWorksiteSettings.MAX_PLOTS) {
+                    message(player, "plot_limit");
+                    return true;
+                }
+                List<BlockPos> plots = new ArrayList<>(alchemy.plots());
+                plots.add(pos.immutable());
+                draft.settings = settings.withAlchemy(alchemy.withPlots(plots));
+            }
+            case STAND -> {
+                if (!alchemist) return true;
+                if (!player.serverLevel().getBlockState(pos).is(Blocks.BREWING_STAND)) {
+                    message(player, "brew_stand");
+                    return true;
+                }
+                TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+                if (alchemy.stands().contains(pos)) {
+                    message(player, "container_overlap");
+                    return true;
+                }
+                if (alchemy.stands().size() >= TravelerWorksiteSettings.MAX_STANDS) {
+                    message(player, "stand_limit");
+                    return true;
+                }
+                List<BlockPos> stands = new ArrayList<>(alchemy.stands());
+                stands.add(pos.immutable());
+                draft.settings = settings.withAlchemy(alchemy.withStands(stands));
+            }
+            case WATER -> {
+                if (!alchemist) return true;
+                if (!TravelerWorksiteSettings.isAlchemyWaterSource(player.serverLevel().getBlockState(pos))) {
+                    message(player, "water_source");
+                    return true;
+                }
+                TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+                if (alchemy.waters().contains(pos)) {
+                    message(player, "container_overlap");
+                    return true;
+                }
+                if (alchemy.waters().size() >= TravelerWorksiteSettings.MAX_WATERS) {
+                    message(player, "water_limit");
+                    return true;
+                }
+                List<BlockPos> waters = new ArrayList<>(alchemy.waters());
+                waters.add(pos.immutable());
+                draft.settings = settings.withAlchemy(alchemy.withWaters(waters));
+            }
+            case TABLE -> {
+                if (!alchemist) return true;
+                if (!player.serverLevel().getBlockState(pos).is(Blocks.CRAFTING_TABLE)) {
+                    message(player, "crafting_table");
+                    return true;
+                }
+                TravelerWorksiteSettings.Alchemy alchemy = settings.alchemy();
+                if (alchemy.tables().contains(pos)) {
+                    message(player, "container_overlap");
+                    return true;
+                }
+                if (alchemy.tables().size() >= TravelerWorksiteSettings.MAX_TABLES) {
+                    message(player, "table_limit");
+                    return true;
+                }
+                List<BlockPos> tables = new ArrayList<>(alchemy.tables());
+                tables.add(pos.immutable());
+                draft.settings = settings.withAlchemy(alchemy.withTables(tables));
             }
             case PROCESSOR -> {
                 if (blacksmith) {
@@ -363,7 +524,7 @@ public final class TravelerWorksiteSetup {
                 draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
                         settings.inputs(), settings.processors(), pos, settings.shearing(),
                         settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
-                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems(), settings.alchemy());
             }
             case SMELTER -> {
                 if (!blacksmith) return true;
@@ -399,6 +560,27 @@ public final class TravelerWorksiteSetup {
         draft.selection = Selection.NONE;
         reopen(player, draft);
         return true;
+    }
+
+    static String configureOrderPotion(ServerPlayer player, TravelerEntity traveler, int formOrdinal, ResourceLocation potion) {
+        Draft draft = current(player, traveler);
+        if (draft == null) return "expired";
+        if (draft.profession != Profession.ALCHEMIST) return "profession";
+        var forms = TravelerWorksiteSettings.PotionForm.values();
+        if (formOrdinal < 0 || formOrdinal >= forms.length) return "order_invalid";
+        var form = forms[formOrdinal];
+        var holder = net.minecraft.core.registries.BuiltInRegistries.POTION.getHolder(
+                ResourceKey.create(Registries.POTION, potion));
+        if (holder.isEmpty()) return "order_invalid";
+        ItemStack stack = net.minecraft.world.item.alchemy.PotionContents.createItemStack(form.item, holder.get());
+        if (!TravelerAlchemy.isBrewable(player.serverLevel(), stack)) return "order_invalid";
+        var alchemy = draft.settings.alchemy();
+        if (alchemy.orderIndex(form, potion) >= 0) return "";
+        List<TravelerWorksiteSettings.PotionOrder> orders = new ArrayList<>(alchemy.orders());
+        if (orders.size() >= TravelerWorksiteSettings.MAX_ORDERS) return "order_limit";
+        orders.add(new TravelerWorksiteSettings.PotionOrder(form, potion, TravelerWorksiteSettings.DEFAULT_POTION_TARGET));
+        draft.settings = draft.settings.withAlchemy(alchemy.withOrders(orders));
+        return "";
     }
 
     static String configureCookedMeal(ServerPlayer player, TravelerEntity traveler, boolean add, ResourceLocation meal) {
@@ -443,14 +625,131 @@ public final class TravelerWorksiteSetup {
         Draft draft = current(player, traveler);
         if (draft == null) return "expired";
         if (draft.profession != Profession.RANCHER && draft.profession != Profession.CHEF
-                && draft.profession != Profession.BLACKSMITH) return "profession";
+                && draft.profession != Profession.BLACKSMITH && draft.profession != Profession.ALCHEMIST) return "profession";
         TravelerWorksiteSettings settings = draft.settings;
         boolean blacksmith = draft.profession == Profession.BLACKSMITH;
+        boolean alchemist = draft.profession == Profession.ALCHEMIST;
         switch (action) {
             case TravelerWorksiteNetwork.ADD_INPUT -> draft.selection = Selection.INPUT;
             case TravelerWorksiteNetwork.ADD_PROCESSOR -> {
                 if (draft.profession != Profession.CHEF && !blacksmith) return "profession";
                 draft.selection = Selection.PROCESSOR;
+            }
+            case TravelerWorksiteNetwork.ADD_PLOT -> {
+                if (!alchemist) return "profession";
+                draft.selection = Selection.PLOT;
+            }
+            case TravelerWorksiteNetwork.ADD_STAND -> {
+                if (!alchemist) return "profession";
+                draft.selection = Selection.STAND;
+            }
+            case TravelerWorksiteNetwork.ADD_WATER -> {
+                if (!alchemist) return "profession";
+                draft.selection = Selection.WATER;
+            }
+            case TravelerWorksiteNetwork.ADD_TABLE -> {
+                if (!alchemist) return "profession";
+                draft.selection = Selection.TABLE;
+            }
+            case TravelerWorksiteNetwork.REMOVE_PLOT, TravelerWorksiteNetwork.REMOVE_STAND,
+                    TravelerWorksiteNetwork.REMOVE_WATER, TravelerWorksiteNetwork.REMOVE_TABLE -> {
+                if (!alchemist) return "profession";
+                var alchemy = settings.alchemy();
+                if (action == TravelerWorksiteNetwork.REMOVE_PLOT) {
+                    List<BlockPos> plots = new ArrayList<>(alchemy.plots());
+                    if (index < 0 || index >= plots.size()) return "invalid";
+                    plots.remove(index);
+                    draft.settings = settings.withAlchemy(alchemy.withPlots(plots));
+                } else if (action == TravelerWorksiteNetwork.REMOVE_STAND) {
+                    List<BlockPos> stands = new ArrayList<>(alchemy.stands());
+                    if (index < 0 || index >= stands.size()) return "invalid";
+                    if (draft.workplace != null && stands.get(index).equals(draft.workplace)) return "stand_workplace";
+                    stands.remove(index);
+                    draft.settings = settings.withAlchemy(alchemy.withStands(stands));
+                } else if (action == TravelerWorksiteNetwork.REMOVE_WATER) {
+                    List<BlockPos> waters = new ArrayList<>(alchemy.waters());
+                    if (index < 0 || index >= waters.size()) return "invalid";
+                    waters.remove(index);
+                    draft.settings = settings.withAlchemy(alchemy.withWaters(waters));
+                } else {
+                    List<BlockPos> tables = new ArrayList<>(alchemy.tables());
+                    if (index < 0 || index >= tables.size()) return "invalid";
+                    tables.remove(index);
+                    draft.settings = settings.withAlchemy(alchemy.withTables(tables));
+                }
+                return "";
+            }
+            case TravelerWorksiteNetwork.POTION_TOGGLE -> {
+                if (!alchemist) return "profession";
+                if (index < 0 || index >= com.traveler.entity.TravelerProgression.ALCHEMY_POTION_SERIES.size()) {
+                    return "invalid";
+                }
+                ResourceLocation potion = com.traveler.entity.TravelerProgression.ALCHEMY_POTION_SERIES.get(index);
+                var alchemy = settings.alchemy();
+                List<TravelerWorksiteSettings.PotionRule> rules = new ArrayList<>(alchemy.potions());
+                var existing = alchemy.rule(potion);
+                if (existing != null) {
+                    rules.remove(existing);
+                } else {
+                    if (rules.size() >= TravelerWorksiteSettings.MAX_POTIONS) return "potion_limit";
+                    if (!traveler.getProgression().isAlchemyPotionUnlocked(potion)) return "potion_locked";
+                    rules.add(new TravelerWorksiteSettings.PotionRule(potion, TravelerWorksiteSettings.DEFAULT_POTION_TARGET));
+                }
+                draft.settings = settings.withAlchemy(alchemy.withPotions(rules));
+                return "";
+            }
+            case TravelerWorksiteNetwork.POTION_TARGET_DOWN, TravelerWorksiteNetwork.POTION_TARGET_UP -> {
+                if (!alchemist) return "profession";
+                var alchemy = settings.alchemy();
+                List<TravelerWorksiteSettings.PotionRule> rules = new ArrayList<>(alchemy.potions());
+                if (index < 0 || index >= rules.size()) return "invalid";
+                var rule = rules.get(index);
+                int delta = action == TravelerWorksiteNetwork.POTION_TARGET_UP
+                        ? TravelerWorksiteSettings.POTION_TARGET_STEP : -TravelerWorksiteSettings.POTION_TARGET_STEP;
+                int next = Math.clamp(rule.target() + delta, TravelerWorksiteSettings.MIN_POTION_TARGET,
+                        TravelerWorksiteSettings.MAX_POTION_TARGET);
+                rules.set(index, new TravelerWorksiteSettings.PotionRule(rule.potion(), next));
+                draft.settings = settings.withAlchemy(alchemy.withPotions(rules));
+                return "";
+            }
+            case TravelerWorksiteNetwork.ORDER_ADD_FROM_HAND -> {
+                if (!alchemist) return "profession";
+                ItemStack held = player.getMainHandItem();
+                var form = TravelerWorksiteSettings.PotionForm.fromItem(held);
+                ResourceLocation potion = form == null ? null : TravelerAlchemy.potionId(held);
+                if (form == null || potion == null) return "order_held";
+                if (net.minecraft.core.registries.BuiltInRegistries.POTION.getOptional(
+                        ResourceKey.create(Registries.POTION, potion)).isEmpty()) return "order_invalid";
+                var alchemy = settings.alchemy();
+                if (alchemy.orderIndex(form, potion) >= 0) return "order_exists";
+                List<TravelerWorksiteSettings.PotionOrder> orders = new ArrayList<>(alchemy.orders());
+                if (orders.size() >= TravelerWorksiteSettings.MAX_ORDERS) return "order_limit";
+                orders.add(new TravelerWorksiteSettings.PotionOrder(form, potion, TravelerWorksiteSettings.DEFAULT_POTION_TARGET));
+                draft.settings = settings.withAlchemy(alchemy.withOrders(orders));
+                return "";
+            }
+            case TravelerWorksiteNetwork.ORDER_REMOVE -> {
+                if (!alchemist) return "profession";
+                var alchemy = settings.alchemy();
+                List<TravelerWorksiteSettings.PotionOrder> orders = new ArrayList<>(alchemy.orders());
+                if (index < 0 || index >= orders.size()) return "invalid";
+                orders.remove(index);
+                draft.settings = settings.withAlchemy(alchemy.withOrders(orders));
+                return "";
+            }
+            case TravelerWorksiteNetwork.ORDER_TARGET_DOWN, TravelerWorksiteNetwork.ORDER_TARGET_UP -> {
+                if (!alchemist) return "profession";
+                var alchemy = settings.alchemy();
+                List<TravelerWorksiteSettings.PotionOrder> orders = new ArrayList<>(alchemy.orders());
+                if (index < 0 || index >= orders.size()) return "invalid";
+                var order = orders.get(index);
+                int delta = action == TravelerWorksiteNetwork.ORDER_TARGET_UP
+                        ? TravelerWorksiteSettings.POTION_TARGET_STEP : -TravelerWorksiteSettings.POTION_TARGET_STEP;
+                int next = Math.clamp(order.target() + delta, TravelerWorksiteSettings.MIN_POTION_TARGET,
+                        TravelerWorksiteSettings.MAX_POTION_TARGET);
+                orders.set(index, new TravelerWorksiteSettings.PotionOrder(order.form(), order.potion(), next));
+                draft.settings = settings.withAlchemy(alchemy.withOrders(orders));
+                return "";
             }
             case TravelerWorksiteNetwork.ADD_SMELTER -> {
                 if (!blacksmith) return "profession";
@@ -482,11 +781,11 @@ public final class TravelerWorksiteSetup {
                 return "";
             }
             case TravelerWorksiteNetwork.CLEAR_OUTPUT -> {
-                if (draft.profession == Profession.CHEF || blacksmith) return "invalid";
+                if (draft.profession == Profession.CHEF || blacksmith || alchemist) return "invalid";
                 draft.settings = new TravelerWorksiteSettings(settings.ranchMin(), settings.ranchMax(), settings.animals(),
                         settings.inputs(), settings.processors(), null, settings.shearing(),
                         settings.eggCollection(), settings.eggHatching(), settings.cookedMeals(),
-                        settings.repairThreshold(), settings.smelters(), settings.smeltItems());
+                        settings.repairThreshold(), settings.smelters(), settings.smeltItems(), settings.alchemy());
                 return "";
             }
             case TravelerWorksiteNetwork.REPAIR_THRESHOLD_DOWN, TravelerWorksiteNetwork.REPAIR_THRESHOLD_UP -> {
@@ -502,10 +801,14 @@ public final class TravelerWorksiteSetup {
         }
         player.closeContainer();
         message(player, switch (draft.selection) {
-            case INPUT -> "select_input";
+            case INPUT -> alchemist ? "select_material" : "select_input";
             case PROCESSOR -> blacksmith ? "select_anvil" : "select_processor";
             case SMELTER -> "select_smelter";
             case OUTPUT -> "select_output";
+            case PLOT -> "select_plot";
+            case STAND -> "select_brew_stand";
+            case WATER -> "select_water";
+            case TABLE -> "select_crafting_table";
             default -> "select_ranch_first";
         });
         return "";
@@ -527,6 +830,8 @@ public final class TravelerWorksiteSetup {
                 TravelerMenu.openKitchenSkills(player, traveler);
             } else if (draft.profession == Profession.BLACKSMITH) {
                 TravelerMenu.openBlacksmithSkills(player, traveler);
+            } else if (draft.profession == Profession.ALCHEMIST) {
+                TravelerMenu.openAlchemistSkills(player, traveler);
             } else {
                 TravelerMenu.openWorksite(player, traveler);
             }
@@ -542,7 +847,9 @@ public final class TravelerWorksiteSetup {
         draft.farmMax = null;
         draft.settings = TravelerWorksiteSettings.defaults().withCookedMeals(draft.settings.cookedMeals())
                 .withRepairThreshold(draft.settings.repairThreshold())
-                .withSmeltItems(draft.settings.smeltItems());
+                .withSmeltItems(draft.settings.smeltItems())
+                .withAlchemy(new TravelerWorksiteSettings.Alchemy(List.of(), List.of(), List.of(), List.of(),
+                        draft.settings.alchemy().potions(), List.of()));
         draft.chunks.clear();
         draft.selection = Selection.STORAGE;
         player.closeContainer();

@@ -47,7 +47,12 @@ public final class TravelerWorksiteNetwork {
             KITCHEN_OPEN = 25, ADD_COOKED_MEAL = 26, REMOVE_COOKED_MEAL = 27,
             ADD_SMELT_ITEM = 28, REMOVE_SMELT_ITEM = 29,
             REPAIR_THRESHOLD_DOWN = 30, REPAIR_THRESHOLD_UP = 31,
-            ADD_SMELTER = 32, REMOVE_SMELTER = 33;
+            ADD_SMELTER = 32, REMOVE_SMELTER = 33,
+            ADD_PLOT = 34, REMOVE_PLOT = 35, ADD_WATER = 36, REMOVE_WATER = 37,
+            ADD_TABLE = 38, REMOVE_TABLE = 39, ADD_STAND = 40, REMOVE_STAND = 41,
+            POTION_TOGGLE = 42, POTION_TARGET_DOWN = 43, POTION_TARGET_UP = 44,
+            ORDER_ADD_FROM_HAND = 45, ORDER_REMOVE = 46, ORDER_TARGET_DOWN = 47, ORDER_TARGET_UP = 48,
+            ORDER_ADD_POTION = 49;
     public static final UUID NO_TOKEN = new UUID(0L, 0L);
     public static final int MAP_SIDE = 9, MAP_CHUNK_PIXELS = 16, MAP_PIXELS = MAP_SIDE * MAP_CHUNK_PIXELS;
     private static final Map<UUID, MapRequest> MAP_REQUESTS = new HashMap<>();
@@ -102,17 +107,21 @@ public final class TravelerWorksiteNetwork {
                 traveler = TravelerWorksiteSetup.managed(player, payload.menuId(), 1);
                 if (traveler == null) return;
                 Profession profession = traveler.getProgression().getProfession();
-                if (profession != Profession.CHEF && profession != Profession.BLACKSMITH) return;
+                if (profession != Profession.CHEF && profession != Profession.BLACKSMITH
+                        && profession != Profession.ALCHEMIST) return;
             }
             int action = payload.action();
             boolean chef = traveler.getProgression().getProfession() == Profession.CHEF;
             boolean blacksmith = traveler.getProgression().getProfession() == Profession.BLACKSMITH;
+            boolean alchemist = traveler.getProgression().getProfession() == Profession.ALCHEMIST;
             boolean mealSetting = action == ADD_COOKED_MEAL || action == REMOVE_COOKED_MEAL;
             if (mealSetting && (!skillsPage || !chef)) return;
             boolean smeltItemSetting = action == ADD_SMELT_ITEM || action == REMOVE_SMELT_ITEM;
             if (smeltItemSetting && (!skillsPage || !blacksmith)) return;
-            boolean equipmentSetting = action == ADD_INPUT || action == ADD_PROCESSOR
-                    || action == REMOVE_INPUT || action == REMOVE_PROCESSOR;
+            boolean alchemySetting = action >= ADD_PLOT && action <= ORDER_ADD_POTION;
+            if (alchemySetting && (!skillsPage || !alchemist)) return;
+            boolean materialSetting = action == ADD_INPUT || action == REMOVE_INPUT;
+            boolean equipmentSetting = materialSetting || action == ADD_PROCESSOR || action == REMOVE_PROCESSOR;
             boolean smelterSetting = action == ADD_SMELTER || action == REMOVE_SMELTER;
             if (smelterSetting && !blacksmith) return;
             boolean thresholdSetting = action == REPAIR_THRESHOLD_DOWN || action == REPAIR_THRESHOLD_UP;
@@ -122,10 +131,11 @@ public final class TravelerWorksiteNetwork {
             boolean itemSetting = mealSetting || smeltItemSetting;
             if (skillsPage) {
                 if (action != REFRESH && action != EDIT && action != CANCEL
-                        && !(action == SAVE && (chef || blacksmith))
+                        && !(action == SAVE && (chef || blacksmith || alchemist))
                         && !(chef && kitchenSetting)
+                        && !(alchemist && (alchemySetting || materialSetting))
                         && !(blacksmith && (equipmentSetting || smelterSetting || thresholdSetting || smeltItemSetting))) return;
-            } else if (chef && kitchenSetting) {
+            } else if ((chef || alchemist) && kitchenSetting) {
                 return;
             }
             var sites = TravelerWorksites.get(player.serverLevel());
@@ -134,6 +144,7 @@ public final class TravelerWorksiteNetwork {
             var activeDraft = TravelerWorksiteSetup.current(player, traveler);
             if (action == SAVE || action == CANCEL || action == RESELECT || itemSetting
                     || thresholdSetting || smelterSetting || action >= ADD_INPUT && action <= CLEAR_OUTPUT
+                    || alchemySetting
                     || action == KITCHEN_OPEN && activeDraft != null) {
                 if (activeDraft == null || !activeDraft.token.equals(payload.token())
                         || itemSetting && !java.util.Objects.equals(activeDraft.site, payload.site())) {
@@ -149,7 +160,8 @@ public final class TravelerWorksiteNetwork {
             switch (action) {
                 case REFRESH -> { }
                 case KITCHEN_OPEN -> {
-                    if (!chef || activeDraft != null && (activeDraft.storage == null || activeDraft.workplace == null)) return;
+                    if (!chef && !alchemist) return;
+                    if (activeDraft != null && (activeDraft.storage == null || activeDraft.workplace == null)) return;
                     ((TravelerMenu) player.containerMenu).changeView(player, 1, false, 0, false);
                 }
                 case BEGIN -> result = TravelerWorksiteSetup.begin(player, traveler,
@@ -160,7 +172,8 @@ public final class TravelerWorksiteNetwork {
                         result = "invalid";
                     } else {
                         result = TravelerWorksiteSetup.begin(player, traveler, Profession.fromId(view.profession()), view);
-                        if (result.isEmpty() && chef && !skillsPage) {
+                        if (result.isEmpty() && (chef || traveler.getProgression().getProfession() == Profession.ALCHEMIST)
+                                && !skillsPage) {
                             ((TravelerMenu) player.containerMenu).changeView(player, 1, false, 0, false);
                         }
                     }
@@ -180,6 +193,20 @@ public final class TravelerWorksiteNetwork {
                                 draft.storage, draft.workplace, draft.farmMin, draft.farmMax, draft.settings,
                                 saveChunks);
                         if (result.isEmpty()) {
+                            if (draft.profession == Profession.ALCHEMIST) {
+                                var missing = TravelerAlchemy.missingMaterialsFor(player.serverLevel(), traveler,
+                                        draft.settings.alchemy(), draft.settings.inputs(), draft.storage);
+                                if (!missing.isEmpty()
+                                        && TravelerAlchemy.hasNearbyCollaboratingSmith(player.serverLevel(), traveler)) {
+                                    int bottles = 0;
+                                    for (var stack : missing) {
+                                        if (stack.is(net.minecraft.world.item.Items.GLASS_BOTTLE)) bottles += stack.getCount();
+                                    }
+                                    if (bottles > 0) {
+                                        traveler.getWork().getAlchemy().requestCollaborativeGlass(bottles);
+                                    }
+                                }
+                            }
                             TravelerWorksiteSetup.cancel(player);
                         }
                     }
@@ -197,8 +224,14 @@ public final class TravelerWorksiteNetwork {
                 case ADD_SMELT_ITEM, REMOVE_SMELT_ITEM ->
                     result = payload.meal() == null ? "smelt_item_invalid"
                             : TravelerWorksiteSetup.configureSmeltItem(player, traveler, action == ADD_SMELT_ITEM, payload.meal());
+                case ORDER_ADD_POTION ->
+                    result = payload.meal() == null ? "order_invalid"
+                            : TravelerWorksiteSetup.configureOrderPotion(player, traveler, payload.index(), payload.meal());
                 case ADD_INPUT, ADD_PROCESSOR, SELECT_OUTPUT, SELECT_RANCH, REMOVE_INPUT, REMOVE_PROCESSOR,
-                        CLEAR_OUTPUT, REPAIR_THRESHOLD_DOWN, REPAIR_THRESHOLD_UP, ADD_SMELTER, REMOVE_SMELTER ->
+                        CLEAR_OUTPUT, REPAIR_THRESHOLD_DOWN, REPAIR_THRESHOLD_UP, ADD_SMELTER, REMOVE_SMELTER,
+                        ADD_PLOT, REMOVE_PLOT, ADD_WATER, REMOVE_WATER, ADD_TABLE, REMOVE_TABLE,
+                        ADD_STAND, REMOVE_STAND, POTION_TOGGLE, POTION_TARGET_DOWN, POTION_TARGET_UP,
+                        ORDER_ADD_FROM_HAND, ORDER_REMOVE, ORDER_TARGET_DOWN, ORDER_TARGET_UP ->
                     result = TravelerWorksiteSetup.configure(player, traveler, payload.action(), payload.index());
                 default -> result = "invalid";
             }
@@ -217,8 +250,7 @@ public final class TravelerWorksiteNetwork {
     }
 
     @Nullable
-    private static TravelerEntity managedRancher(ServerPlayer player, int menuId) {
-        if (!(player.containerMenu instanceof TravelerMenu menu) || menu.containerId != menuId
+    private static TravelerEntity managedRancher(ServerPlayer player, int menuId) {        if (!(player.containerMenu instanceof TravelerMenu menu) || menu.containerId != menuId
                 || menu.getSelectedTab() != 1 || !menu.stillValid(player)) return null;
         TravelerEntity traveler = menu.getTraveler();
         return traveler != null && traveler.canManage(player) && !TravelerRoster.isStaleDeployment(traveler)
@@ -366,6 +398,19 @@ public final class TravelerWorksiteNetwork {
                 site, token, Profession.BLACKSMITH.id(), List.of(), -1, item));
     }
 
+    /** 炼金工坊设置动作（点位增删、携带清单开关与目标数量）；index 为列表下标或药水系列序号。 */
+    public static void requestAlchemySetting(int menuId, @Nullable UUID site, UUID token, int action, int index) {
+        PacketDistributor.sendToServer(new Action(menuId, action, site, token, Profession.ALCHEMIST.id(),
+                List.of(), index, null));
+    }
+
+    /** 玩家订单新增：index 为成品形态序号（0 普通 / 1 喷溅 / 2 滞留），potion 为药水注册表 ID。 */
+    public static void requestAlchemyOrderPotion(int menuId, @Nullable UUID site, UUID token,
+            TravelerWorksiteSettings.PotionForm form, ResourceLocation potion) {
+        PacketDistributor.sendToServer(new Action(menuId, ORDER_ADD_POTION, site, token, Profession.ALCHEMIST.id(),
+                List.of(), form.ordinal(), potion));
+    }
+
     private static void writeUuid(RegistryFriendlyByteBuf buffer, @Nullable UUID value) {
         buffer.writeBoolean(value != null);
         if (value != null) buffer.writeUUID(value);
@@ -433,6 +478,22 @@ public final class TravelerWorksiteNetwork {
         writePositions(buffer, settings.smelters());
         buffer.writeVarInt(settings.smeltItems().size());
         for (ResourceLocation item : settings.smeltItems()) buffer.writeResourceLocation(item);
+        var alchemy = settings.alchemy();
+        writePositions(buffer, alchemy.plots());
+        writePositions(buffer, alchemy.stands());
+        writePositions(buffer, alchemy.waters());
+        writePositions(buffer, alchemy.tables());
+        buffer.writeVarInt(alchemy.potions().size());
+        for (TravelerWorksiteSettings.PotionRule rule : alchemy.potions()) {
+            buffer.writeResourceLocation(rule.potion());
+            buffer.writeVarInt(rule.target());
+        }
+        buffer.writeVarInt(alchemy.orders().size());
+        for (TravelerWorksiteSettings.PotionOrder order : alchemy.orders()) {
+            buffer.writeEnum(order.form());
+            buffer.writeResourceLocation(order.potion());
+            buffer.writeVarInt(order.target());
+        }
     }
 
     private static List<ResourceLocation> readCookedMeals(RegistryFriendlyByteBuf buffer) {
@@ -472,8 +533,57 @@ public final class TravelerWorksiteNetwork {
         }
         List<BlockPos> smelters = readPositions(buffer, TravelerWorksiteSettings.MAX_SMELTERS);
         List<ResourceLocation> smeltItems = readSmeltItems(buffer);
+        List<BlockPos> plots = readPositions(buffer, TravelerWorksiteSettings.MAX_PLOTS);
+        List<BlockPos> stands = readPositions(buffer, TravelerWorksiteSettings.MAX_STANDS);
+        List<BlockPos> waters = readPositions(buffer, TravelerWorksiteSettings.MAX_WATERS);
+        List<BlockPos> tables = readPositions(buffer, TravelerWorksiteSettings.MAX_TABLES);
+        List<TravelerWorksiteSettings.PotionRule> potions = readPotionRules(buffer);
+        List<TravelerWorksiteSettings.PotionOrder> orders = readPotionOrders(buffer);
         return new TravelerWorksiteSettings(min, max, rules, inputs, processors, mealOutput,
-                shearing, eggCollection, eggHatching, cookedMeals, repairThreshold, smelters, smeltItems);
+                shearing, eggCollection, eggHatching, cookedMeals, repairThreshold, smelters, smeltItems,
+                new TravelerWorksiteSettings.Alchemy(plots, stands, waters, tables, potions, orders));
+    }
+
+    private static List<TravelerWorksiteSettings.PotionOrder> readPotionOrders(RegistryFriendlyByteBuf buffer) {
+        int count = buffer.readVarInt();
+        if (count < 0 || count > TravelerWorksiteSettings.MAX_ORDERS) {
+            throw new DecoderException("Invalid alchemy potion order count");
+        }
+        List<TravelerWorksiteSettings.PotionOrder> orders = new ArrayList<>(count);
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < count; i++) {
+            var form = buffer.readEnum(TravelerWorksiteSettings.PotionForm.class);
+            ResourceLocation potion = buffer.readResourceLocation();
+            int target = buffer.readVarInt();
+            if (potion == null || target < TravelerWorksiteSettings.MIN_POTION_TARGET
+                    || target > TravelerWorksiteSettings.MAX_POTION_TARGET
+                    || !seen.add(form.name() + "|" + potion)) {
+                throw new DecoderException("Invalid alchemy potion order");
+            }
+            orders.add(new TravelerWorksiteSettings.PotionOrder(form, potion, target));
+        }
+        return orders;
+    }
+
+    private static List<TravelerWorksiteSettings.PotionRule> readPotionRules(RegistryFriendlyByteBuf buffer) {
+        int count = buffer.readVarInt();
+        if (count < 0 || count > TravelerWorksiteSettings.MAX_POTIONS) {
+            throw new DecoderException("Invalid alchemy potion rule count");
+        }
+        List<TravelerWorksiteSettings.PotionRule> rules = new ArrayList<>(count);
+        java.util.Set<ResourceLocation> seen = new java.util.HashSet<>();
+        for (int i = 0; i < count; i++) {
+            ResourceLocation potion = buffer.readResourceLocation();
+            int target = buffer.readVarInt();
+            if (!com.traveler.entity.TravelerProgression.isAlchemyPotionSeries(potion)
+                    || target < TravelerWorksiteSettings.MIN_POTION_TARGET
+                    || target > TravelerWorksiteSettings.MAX_POTION_TARGET
+                    || !seen.add(potion)) {
+                throw new DecoderException("Invalid alchemy potion rule");
+            }
+            rules.add(new TravelerWorksiteSettings.PotionRule(potion, target));
+        }
+        return rules;
     }
 
     private static List<ResourceLocation> readSmeltItems(RegistryFriendlyByteBuf buffer) {

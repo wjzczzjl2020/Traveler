@@ -24,7 +24,7 @@ public final class TravelerProgression {
     public enum Profession {
         NONE("none"), WARRIOR("warrior"), BERSERKER("berserker"), RANGER("ranger"),
         FARMER("farmer"), FISHER("fisher"), LUMBERJACK("lumberjack"), RANCHER("rancher"), CHEF("chef"),
-        NECROMANCER("necromancer"), FROST_MAGE("frost_mage"), BLACKSMITH("blacksmith");
+        NECROMANCER("necromancer"), FROST_MAGE("frost_mage"), BLACKSMITH("blacksmith"), ALCHEMIST("alchemist");
 
         private final String id;
 
@@ -41,9 +41,10 @@ public final class TravelerProgression {
                     || this == FROST_MAGE;
         }
 
+        /** 炼金术师是带等级成长的生活职业：既参与工作区轮转，也按经验升级。 */
         public boolean isLifeProfession() {
             return this == FARMER || this == FISHER || this == LUMBERJACK || this == RANCHER || this == CHEF
-                    || this == BLACKSMITH;
+                    || this == BLACKSMITH || this == ALCHEMIST;
         }
 
         public static Profession fromId(String id) {
@@ -112,6 +113,26 @@ public final class TravelerProgression {
     }
 
     public static final int MAX_PROFESSION_LEVEL = 16;
+    // 炼金术师被动节点与喷溅药水投掷冷却（1级12秒、5级10秒、16级8秒）。
+    public static final int ALCHEMY_THROW_COOLDOWN_BASE_TICKS = 400;
+    public static final int ALCHEMY_THROW_COOLDOWN_TICKS = 240;
+    public static final int ALCHEMY_THROW_COOLDOWN_RANK_2 = 200;
+    public static final int ALCHEMY_THROW_COOLDOWN_RANK_3 = 160;
+    public static final int ALCHEMY_SPEED_UNLOCK_LEVEL = 5;
+    public static final int ALCHEMY_STRENGTH_UNLOCK_LEVEL = 10;
+    public static final int ALCHEMY_EFFICIENCY_UNLOCK_LEVEL = 10;
+    public static final int ALCHEMY_MASTERY_UNLOCK_LEVEL = 16;
+    public static final double ALCHEMY_MASTERY_DURATION_MULTIPLIER = 1.3;
+    public static final double ALCHEMY_EFFICIENCY_BREW_TIME_MULTIPLIER = 0.8;
+    public static final int ALCHEMY_EFFICIENCY_BOTTLING_YIELD = 3;
+    public static final ResourceLocation POTION_HEALING = ResourceLocation.withDefaultNamespace("healing");
+    public static final ResourceLocation POTION_REGENERATION = ResourceLocation.withDefaultNamespace("regeneration");
+    public static final ResourceLocation POTION_SWIFTNESS = ResourceLocation.withDefaultNamespace("swiftness");
+    public static final ResourceLocation POTION_FIRE_RESISTANCE = ResourceLocation.withDefaultNamespace("fire_resistance");
+    public static final ResourceLocation POTION_STRENGTH = ResourceLocation.withDefaultNamespace("strength");
+    /** 炼金携带清单允许登记的五种正面喷溅药水终品，按界面显示顺序排列。 */
+    public static final List<ResourceLocation> ALCHEMY_POTION_SERIES = List.of(
+            POTION_HEALING, POTION_REGENERATION, POTION_SWIFTNESS, POTION_FIRE_RESISTANCE, POTION_STRENGTH);
     private static final int[] EXPERIENCE_TO_NEXT_LEVEL = {
         100, 200, 220, 240, 260, 280, 300, 320, 340, 360, 380, 400, 420, 440, 460
     };
@@ -281,6 +302,7 @@ public final class TravelerProgression {
             case WARRIOR -> 3.0;
             case NECROMANCER -> 2.0;
             case FROST_MAGE -> 2.0;
+            case ALCHEMIST -> 1.0;
             default -> 0.0;
         };
         health.setBaseValue(professionHealth);
@@ -376,7 +398,76 @@ public final class TravelerProgression {
     }
 
     public boolean hasLevelProgression() {
-        return getProfession().isCombatProfession();
+        return getProfession().isCombatProfession() || getProfession() == Profession.ALCHEMIST;
+    }
+
+    public boolean isAlchemist() {
+        return getProfession() == Profession.ALCHEMIST;
+    }
+
+    public boolean isAlchemist(int requiredLevel) {
+        return isAlchemist() && level >= requiredLevel;
+    }
+
+    /** 药水系列（如 healing）的解锁等级；非炼金清单内的药水返回 0。 */
+    public static int alchemyPotionUnlockLevel(ResourceLocation potion) {
+        if (POTION_HEALING.equals(potion) || POTION_REGENERATION.equals(potion)) return 1;
+        if (POTION_SWIFTNESS.equals(potion) || POTION_FIRE_RESISTANCE.equals(potion)) {
+            return ALCHEMY_SPEED_UNLOCK_LEVEL;
+        }
+        if (POTION_STRENGTH.equals(potion)) return ALCHEMY_STRENGTH_UNLOCK_LEVEL;
+        return 0;
+    }
+
+    public static boolean isAlchemyPotionSeries(ResourceLocation potion) {
+        return alchemyPotionUnlockLevel(potion) > 0;
+    }
+
+    public boolean isAlchemyPotionUnlocked(ResourceLocation potion) {
+        int required = alchemyPotionUnlockLevel(potion);
+        return isAlchemist() && required > 0 && level >= required;
+    }
+
+    /** 该等级下可登记的炼金药水系列。 */
+    public static List<ResourceLocation> alchemyPotionsAtLevel(int professionLevel) {
+        List<ResourceLocation> unlocked = new ArrayList<>();
+        for (ResourceLocation potion : ALCHEMY_POTION_SERIES) {
+            if (professionLevel >= alchemyPotionUnlockLevel(potion)) unlocked.add(potion);
+        }
+        return unlocked;
+    }
+
+    public List<ResourceLocation> unlockedAlchemyPotions() {
+        return isAlchemist() ? alchemyPotionsAtLevel(level) : List.of();
+    }
+
+    /** 喷溅药水投掷冷却（普通职业 20 秒）；炼金术师 1级12秒、5级10秒、16级8秒。 */
+    public int potionThrowCooldownTicks() {
+        return isAlchemist() ? alchemyThrowCooldownTicks(level) : ALCHEMY_THROW_COOLDOWN_BASE_TICKS;
+    }
+
+    public static int alchemyThrowCooldownTicks(int professionLevel) {
+        if (professionLevel >= ALCHEMY_MASTERY_UNLOCK_LEVEL) return ALCHEMY_THROW_COOLDOWN_RANK_3;
+        if (professionLevel >= ALCHEMY_SPEED_UNLOCK_LEVEL) return ALCHEMY_THROW_COOLDOWN_RANK_2;
+        return ALCHEMY_THROW_COOLDOWN_TICKS;
+    }
+
+    /** 10级酿造效率：酿造轮次耗时倍率。 */
+    public double alchemyBrewTimeMultiplier() {
+        return isAlchemist(ALCHEMY_EFFICIENCY_UNLOCK_LEVEL) ? ALCHEMY_EFFICIENCY_BREW_TIME_MULTIPLIER : 1.0;
+    }
+
+    /** 10级酿造效率：净水装瓶一次产出的水瓶数量。 */
+    public int alchemyBottlingYield() {
+        return isAlchemist(ALCHEMY_EFFICIENCY_UNLOCK_LEVEL) ? ALCHEMY_EFFICIENCY_BOTTLING_YIELD : 1;
+    }
+
+    /**
+     * 16级自酿精通：自己酿造的正面喷溅药水对主人与同伴的持续类正面效果时长倍率。
+     * 瞬时治疗效果（治疗）由使用方判断不受影响。
+     */
+    public double alchemyPositiveDurationMultiplier() {
+        return isAlchemist(ALCHEMY_MASTERY_UNLOCK_LEVEL) ? ALCHEMY_MASTERY_DURATION_MULTIPLIER : 1.0;
     }
 
     public double getMovementMultiplier() {

@@ -72,6 +72,7 @@ public final class TravelerMenu extends AbstractContainerMenu {
     public static final int TOGGLE_COSMETIC = 24;
     public static final int CHANGE_TO_FROST_MAGE = 25;
     public static final int CHANGE_TO_BLACKSMITH = 26;
+    public static final int CHANGE_TO_ALCHEMIST = 27;
     private static final int DATA_COUNT = 112;
     public int getReturnCooldown() { return Math.max(0, data.get(111)); }
     public int getRainCooldown() { return Math.max(0, data.get(107)); }
@@ -194,6 +195,12 @@ public final class TravelerMenu extends AbstractContainerMenu {
 
     public static void openBlacksmithSkills(ServerPlayer player, TravelerEntity traveler) {
         if (traveler.getProgression().getProfession() == TravelerProgression.Profession.BLACKSMITH) {
+            openLifeTab(player, traveler, 1);
+        }
+    }
+
+    public static void openAlchemistSkills(ServerPlayer player, TravelerEntity traveler) {
+        if (traveler.getProgression().getProfession() == TravelerProgression.Profession.ALCHEMIST) {
             openLifeTab(player, traveler, 1);
         }
     }
@@ -567,7 +574,7 @@ public final class TravelerMenu extends AbstractContainerMenu {
         return id == CHANGE_TO_WARRIOR || id == CHANGE_TO_RANGER || id == CHANGE_TO_BERSERKER
                 || id == CHANGE_TO_FARMER || id == CHANGE_TO_FISHER || id == CHANGE_TO_LUMBERJACK
                 || id == CHANGE_TO_RANCHER || id == CHANGE_TO_CHEF || id == CHANGE_TO_NECROMANCER
-                || id == CHANGE_TO_FROST_MAGE || id == CHANGE_TO_BLACKSMITH;
+                || id == CHANGE_TO_FROST_MAGE || id == CHANGE_TO_BLACKSMITH || id == CHANGE_TO_ALCHEMIST;
     }
 
     private boolean changeProfession(Player player, int id) {
@@ -590,6 +597,7 @@ public final class TravelerMenu extends AbstractContainerMenu {
             case CHANGE_TO_FROST_MAGE -> TravelerProgression.Profession.FROST_MAGE;
             case CHANGE_TO_CHEF -> TravelerProgression.Profession.CHEF;
             case CHANGE_TO_BLACKSMITH -> TravelerProgression.Profession.BLACKSMITH;
+            case CHANGE_TO_ALCHEMIST -> TravelerProgression.Profession.ALCHEMIST;
             default -> TravelerProgression.Profession.NONE;
         };
         if (!traveler.getProgression().becomeProfession(profession)) {

@@ -75,6 +75,9 @@ public final class TravelerSmithing {
     private int generation;
     private boolean queued;
     private boolean smeltingActive;
+    private int glassDemand;
+    private int glassOwned;
+    private int glassOutput;
     private Status idle = Status.SMITH_NO_REPAIR;
 
     public TravelerSmithing(TravelerEntity traveler, TravelerWorkInventory inventory) {
@@ -177,6 +180,12 @@ public final class TravelerSmithing {
         if (invalid || settings != null && !settings.equals(view.settings())) interrupt();
         settings = view.settings();
         storage = view.storage();
+        if (!invalid) refreshGlassDemand(level);
+        else {
+            glassDemand = 0;
+            glassOwned = 0;
+            glassOutput = 0;
+        }
         if (!invalid && plan != null && (lease == null || !tasks().owns(traveler, lease) || !deviceMatches(plan))) {
             interrupt();
             wait.accept(Status.SMITH_RECHECK);
@@ -327,7 +336,52 @@ public final class TravelerSmithing {
     }
 
     private boolean smeltConfigured() {
-        return settings != null && !settings.smelters().isEmpty() && !settings.smeltItems().isEmpty();
+        return settings != null && !settings.smelters().isEmpty()
+                && (!settings.smeltItems().isEmpty() || glassDemand > 0 || glassOutput > 0);
+    }
+
+    private static final double GLASS_COLLAB_RANGE = 32.0;
+
+    /** 跨职业玻璃协作（1.4.0-4）：统计附近同主人炼金术师的玻璃需求，并扣除铁匠箱/搬运位/熔炉输出中已有玻璃。 */
+    private void refreshGlassDemand(ServerLevel level) {
+        glassDemand = 0;
+        glassOwned = 0;
+        glassOutput = 0;
+        if (settings == null || settings.smelters().isEmpty()) return;
+        UUID owner = traveler.ownerId().orElse(null);
+        if (owner == null) return;
+        int requests = 0;
+        List<TravelerEntity> alchemists = level.getEntitiesOfClass(TravelerEntity.class,
+                traveler.getBoundingBox().inflate(GLASS_COLLAB_RANGE), e -> e != traveler && e.isAlive()
+                        && e.getProgression().getProfession() == Profession.ALCHEMIST
+                        && e.ownerId().filter(owner::equals).isPresent());
+        for (TravelerEntity alchemist : alchemists) {
+            requests += alchemist.getWork().getAlchemy().glassRequest();
+        }
+        int owned = 0;
+        for (ItemStack stack : inventory.cargoStacks()) {
+            if (stack.is(Items.GLASS)) owned += stack.getCount();
+        }
+        if (storage != null) {
+            Container container = box(storage);
+            if (container != null) {
+                for (int slot = 0; slot < container.getContainerSize(); slot++) {
+                    ItemStack stack = container.getItem(slot);
+                    if (stack.is(Items.GLASS)) owned += stack.getCount();
+                }
+            }
+        }
+        for (BlockPos pos : settings.smelters()) {
+            if (validSmelter(level, pos) && level.getBlockEntity(pos) instanceof AbstractFurnaceBlockEntity furnace) {
+                ItemStack output = furnace.getItem(2);
+                if (output.is(Items.GLASS)) {
+                    owned += output.getCount();
+                    glassOutput += output.getCount();
+                }
+            }
+        }
+        glassOwned = owned;
+        glassDemand = Math.max(0, requests - owned);
     }
 
     private boolean smeltEligible() {
@@ -401,9 +455,18 @@ public final class TravelerSmithing {
                 && furnace.canTakeItemThroughFace(1, stack, Direction.DOWN);
     }
 
+    /** 是否应当继续把新原料投入熔炉（玻璃协作只在仍有净需求时允许继续投沙）。 */
+    private boolean smeltRequested(ItemStack stack) {
+        if (stack.isEmpty() || settings == null) return false;
+        if (settings.smeltItems().contains(BuiltInRegistries.ITEM.getKey(stack.getItem()))) return true;
+        return stack.is(Items.GLASS) && !settings.smelters().isEmpty() && glassDemand > 0;
+    }
+
+    /** 熔炉输出槽已有成品是否属于铁匠可处理的产物（玻璃协作成品即使需求已被本炉产出满足也必须搬出）。 */
     private boolean selectedSmelt(ItemStack stack) {
-        return !stack.isEmpty() && settings != null
-                && settings.smeltItems().contains(BuiltInRegistries.ITEM.getKey(stack.getItem()));
+        if (smeltRequested(stack)) return true;
+        return !stack.isEmpty() && stack.is(Items.GLASS) && !settings.smelters().isEmpty()
+                && (glassDemand > 0 || glassOutput > 0);
     }
 
     private boolean canStoreProducts(List<ItemStack> products) {
@@ -540,7 +603,7 @@ public final class TravelerSmithing {
                 }
                 ItemStack result = holder.value().assemble(new SingleRecipeInput(existing.copyWithCount(1)),
                         traveler.registryAccess());
-                if (!selectedSmelt(result)
+                if (!smeltRequested(result)
                         || !blaster && hasBlaster && blastingPreferred(level, existing.copyWithCount(1), result)) {
                     sawBusy = true;
                     continue;
@@ -598,10 +661,12 @@ public final class TravelerSmithing {
                 if (holder == null) continue;
                 attempted++;
                 ItemStack result = holder.value().assemble(new SingleRecipeInput(one), traveler.registryAccess());
-                if (!selectedSmelt(result) || !blaster && hasBlaster && blastingPreferred(level, one, result)) continue;
+                if (!smeltRequested(result) || !blaster && hasBlaster && blastingPreferred(level, one, result)) continue;
                 int availableRaw = sourceCount(sources, one);
                 int limit = Math.min(MAX_FURNACE_BATCH, Math.min(availableRaw, furnace.getMaxStackSize(one)));
                 limit = Math.min(limit, furnace.getMaxStackSize(result) / Math.max(1, result.getCount()));
+                if (result.is(Items.GLASS)) limit = Math.min(limit, glassDemand);
+                if (limit <= 0) continue;
                 int cookTime = Math.max(1, holder.value().getCookingTime());
                 int lit = litTime(furnace);
                 long stored = (long) lit + (long) burnTime(level, device, fuelSlot) * fuelSlot.getCount();

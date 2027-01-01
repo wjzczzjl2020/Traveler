@@ -484,6 +484,12 @@ public final class CommandScepterItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         ItemStack usedStack = player.getItemInHand(usedHand);
+        // 炼金水源选点：直接右键水面（原版方块射线命中空气/水）时补一次含流体射线选点。
+        if (!level.isClientSide && player instanceof ServerPlayer serverPlayer && isBindingMode(usedStack)
+                && !player.isShiftKeyDown()
+                && com.traveler.worksite.TravelerWorksiteSetup.selectWaterInSight(serverPlayer)) {
+            return InteractionResultHolder.sidedSuccess(usedStack, false);
+        }
         if (!player.isShiftKeyDown() || !isAirUse(level, player)) {
             return InteractionResultHolder.pass(usedStack);
         }

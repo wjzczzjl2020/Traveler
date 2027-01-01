@@ -149,7 +149,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
             token = update.token();
             chunks.clear();
             chunks.addAll(update.draftChunks());
-            if (drafting() && profession() == Profession.CHEF) configuration = false;
+            if (drafting() && (profession() == Profession.CHEF || profession() == Profession.ALCHEMIST)) configuration = false;
             if (drafting() && profession() == Profession.BLACKSMITH && configuration && configPage == 0) configPage = 1;
             if (update.draftSite() != null) {
                 selected = update.draftSite();
@@ -197,7 +197,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         mapButtons.add(button(218, 271, 18, 12, Component.literal("v"), () -> moveMap(0, 1), text("worksite.map_hint")));
         mapButtons.add(button(240, 271, 40, 12, text("worksite.map_center"), this::centerMap, text("worksite.map_center")));
         configButton = button(312, 86, 42, 13, text("worksite.config"), () -> {
-            if (siteProfession() == Profession.CHEF) {
+            if (siteProfession() == Profession.CHEF || siteProfession() == Profession.ALCHEMIST) {
                 action(TravelerWorksiteNetwork.KITCHEN_OPEN);
             } else {
                 configuration = !configuration;
@@ -275,7 +275,11 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
 
     private boolean lifeSettingsSite() {
         return siteProfession() == Profession.RANCHER || siteProfession() == Profession.CHEF
-                || siteProfession() == Profession.BLACKSMITH;
+                || siteProfession() == Profession.BLACKSMITH || siteProfession() == Profession.ALCHEMIST;
+    }
+
+    private boolean alchemySite() {
+        return siteProfession() == Profession.ALCHEMIST;
     }
 
     private boolean ranchSite() {
@@ -290,20 +294,24 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
     private void updateConfigButtons(boolean editable) {
         boolean chef = siteProfession() == Profession.CHEF;
         boolean blacksmith = siteProfession() == Profession.BLACKSMITH;
-        if (!lifeSettingsSite() || chef) configuration = false;
+        boolean alchemist = siteProfession() == Profession.ALCHEMIST;
+        if (!lifeSettingsSite() || chef || alchemist) configuration = false;
         if (configuration && blacksmith && configPage == 0) configPage = 1;
         configButton.visible = lifeSettingsSite();
-        configButton.active = chef ? editable && (!drafting() || state.storage() != null && state.workplace() != null) : editable;
+        configButton.active = chef || alchemist ? editable && (!drafting() || state.storage() != null && state.workplace() != null) : editable;
         configButton.selected = configuration;
-        configButton.setMessage(text(chef ? "worksite.kitchen_skills" : configuration ? "worksite.map_tab" : "worksite.config"));
-        configButton.explanation = text(chef ? "worksite.kitchen_skills_hint" : "worksite.config_hint");
+        configButton.setMessage(text(chef ? "worksite.kitchen_skills"
+                : alchemist ? "worksite.alchemy_skills"
+                : configuration ? "worksite.map_tab" : "worksite.config"));
+        configButton.explanation = text(chef ? "worksite.kitchen_skills_hint"
+                : alchemist ? "worksite.alchemy_skills_hint" : "worksite.config_hint");
         for (ParchmentButton button : mapButtons) button.visible = !configuration;
         for (ParchmentButton button : settingButtons) {
             button.visible = false;
             button.active = editable && drafting();
         }
         for (int i = 0; i < configTabs.length; i++) {
-            configTabs[i].visible = !chef && configuration && (i != 0 || ranchSite());
+            configTabs[i].visible = !chef && !alchemist && configuration && (i != 0 || ranchSite());
             configTabs[i].selected = configPage == i;
             configTabs[i].active = true;
         }
@@ -314,7 +322,7 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         inputButton.explanation = text(blacksmith ? "worksite.blacksmith_add_input.hint" : "worksite.add_input.hint");
         processorButton.setMessage(text(blacksmith ? "worksite.blacksmith_add_anvil" : "worksite.add_processor"));
         processorButton.explanation = text(blacksmith ? "worksite.blacksmith_add_processor.hint" : "worksite.add_processor.hint");
-        if (chef || !configuration) return;
+        if (chef || alchemist || !configuration) return;
         boolean modify = editable && drafting();
         if (configPage == 0) {
             ranchButton.visible = true;
@@ -503,10 +511,15 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
     }
 
     private boolean registeredChunk(int x, int z) {
-        return lifeSettingsSite() && (settings().inputs().stream().anyMatch(pos -> isChunk(pos, x, z))
-                || settings().processors().stream().anyMatch(pos -> isChunk(pos, x, z))
-                || settings().smelters().stream().anyMatch(pos -> isChunk(pos, x, z))
-                || isChunk(settings().mealOutput(), x, z));
+        TravelerWorksiteSettings settings = settings();
+        return lifeSettingsSite() && (settings.inputs().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || settings.processors().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || settings.smelters().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || settings.alchemy().plots().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || settings.alchemy().stands().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || settings.alchemy().waters().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || settings.alchemy().tables().stream().anyMatch(pos -> isChunk(pos, x, z))
+                || isChunk(settings.mealOutput(), x, z));
     }
 
     private boolean requiredChunk(int x, int z) {
@@ -530,6 +543,12 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
                     || !chunks.contains(chunkAt(workplace())) || !farmChunksSelected()) return text("worksite.blacksmith_chunks");
             return null;
         }
+        if (profession() == Profession.ALCHEMIST) {
+            if (settings().alchemy().stands().isEmpty()) return text("worksite.alchemy_stand");
+            if (storage() == null || workplace() == null || !chunks.contains(chunkAt(storage()))
+                    || !chunks.contains(chunkAt(workplace())) || !farmChunksSelected()) return text("worksite.alchemy_chunks");
+            return null;
+        }
         return null;
     }
 
@@ -548,6 +567,10 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
             for (BlockPos pos : settings().inputs()) if (!chunks.contains(chunkAt(pos))) return false;
             for (BlockPos pos : settings().processors()) if (!chunks.contains(chunkAt(pos))) return false;
             for (BlockPos pos : settings().smelters()) if (!chunks.contains(chunkAt(pos))) return false;
+            for (BlockPos pos : settings().alchemy().plots()) if (!chunks.contains(chunkAt(pos))) return false;
+            for (BlockPos pos : settings().alchemy().stands()) if (!chunks.contains(chunkAt(pos))) return false;
+            for (BlockPos pos : settings().alchemy().waters()) if (!chunks.contains(chunkAt(pos))) return false;
+            for (BlockPos pos : settings().alchemy().tables()) if (!chunks.contains(chunkAt(pos))) return false;
             if (settings().mealOutput() != null && !chunks.contains(chunkAt(settings().mealOutput()))) return false;
         }
         return true;
@@ -702,6 +725,10 @@ public final class TravelerWorksiteScreen extends TravelerScreen {
         if (lifeSettingsSite()) {
             for (BlockPos pos : settings().inputs()) drawMapMarker(graphics, pos, 0xFF99C6E8, 4);
             for (BlockPos pos : settings().processors()) drawMapMarker(graphics, pos, 0xFFCA9DE0, 5);
+            for (BlockPos pos : settings().alchemy().plots()) drawMapMarker(graphics, pos, 0xFFB5654F, 7);
+            for (BlockPos pos : settings().alchemy().stands()) drawMapMarker(graphics, pos, 0xFFB48CE0, 8);
+            for (BlockPos pos : settings().alchemy().waters()) drawMapMarker(graphics, pos, 0xFF6FC3E8, 9);
+            for (BlockPos pos : settings().alchemy().tables()) drawMapMarker(graphics, pos, 0xFFD9B36C, 10);
             if (settings().mealOutput() != null && !settings().mealOutput().equals(storage())) {
                 drawMapMarker(graphics, settings().mealOutput(), 0xFFFFE6A5, 6);
             }

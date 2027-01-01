@@ -96,6 +96,12 @@ public final class TravelerRegistries {
             "ricochet_spectral_arrow", () -> EntityType.Builder.<SpectralArrow>of(SpectralArrow::new, MobCategory.MISC)
                     .sized(0.5F, 0.5F).noSummon().clientTrackingRange(4).updateInterval(1)
                     .build(TravelerMod.MOD_ID + ":ricochet_spectral_arrow"));
+    public static final DeferredHolder<EntityType<?>, EntityType<com.traveler.entity.TravelerAlchemyPotion>> ALCHEMY_POTION =
+            ENTITY_TYPES.register("alchemy_potion",
+                    () -> EntityType.Builder.<com.traveler.entity.TravelerAlchemyPotion>of(
+                            com.traveler.entity.TravelerAlchemyPotion::new, MobCategory.MISC)
+                            .sized(0.25F, 0.25F).clientTrackingRange(4).updateInterval(10)
+                            .build(TravelerMod.MOD_ID + ":alchemy_potion"));
     public static final DeferredHolder<EntityType<?>, EntityType<TravelerFishingHook>> TRAVELER_FISHING_HOOK =
             ENTITY_TYPES.register("traveler_fishing_hook",
                     () -> EntityType.Builder.<TravelerFishingHook>of(TravelerFishingHook::new, MobCategory.MISC)

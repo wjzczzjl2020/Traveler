@@ -180,6 +180,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
     private final SimpleContainer supplies = new SimpleContainer(27);
     private final TravelerMovement movement = new TravelerMovement(this);
     private final TravelerCombat combat = new TravelerCombat(this);
+    private final TravelerAlchemyCombat alchemyCombat = new TravelerAlchemyCombat(this);
     private final TravelerMana mana = new TravelerMana(this);
     private final TravelerBloodRain rain = new TravelerBloodRain(this);
     private final TravelerShadowBolt shadow = new TravelerShadowBolt(this);
@@ -693,6 +694,7 @@ public final class TravelerEntity extends PathfinderMob implements OwnableEntity
             if (foodCooldownTicks > 0) {
                 foodCooldownTicks--;
             }
+            alchemyCombat.tick();
             if (isRecruited() && foodCooldownTicks == 0 && !isSleeping()) {
                 TravelerFood.tryEat(this);
             }

@@ -343,7 +343,7 @@ public final class TravelerWorkInventory {
             return StorageResult.FULL;
         }
         if (profession() == Profession.RANCHER || profession() == Profession.CHEF
-                || profession() == Profession.BLACKSMITH) return StorageResult.READY;
+                || profession() == Profession.BLACKSMITH || profession() == Profession.ALCHEMIST) return StorageResult.READY;
         if (equipForWork()) {
             return replenish(container);
         }
@@ -741,14 +741,17 @@ public final class TravelerWorkInventory {
     }
 
     public boolean takeKitchen(BlockPos pos, int slot, ItemStack expected, int amount) {
-        if (profession() != Profession.CHEF && profession() != Profession.BLACKSMITH) return false;
+        Profession currentProfession = profession();
+        if (currentProfession != Profession.CHEF && currentProfession != Profession.BLACKSMITH
+                && currentProfession != Profession.ALCHEMIST) return false;
         if (!(traveler.level() instanceof ServerLevel level) || !TravelerWorksites.canWork(traveler)
                 || !TravelerWorksites.containsBox(traveler, traveler.getBoundingBox())
                 || traveler.distanceToSqr(Vec3.atCenterOf(pos)) > 9.0) return false;
         var view = TravelerWorksites.view(traveler);
         if (view == null || !view.error().isEmpty()) return false;
-        if (!view.settings().inputs().contains(pos)
-                && !(profession() == Profession.BLACKSMITH && view.storage().equals(pos))) return false;
+        boolean workBox = (currentProfession == Profession.BLACKSMITH || currentProfession == Profession.ALCHEMIST)
+                && pos.equals(view.storage());
+        if (!view.settings().inputs().contains(pos) && !workBox) return false;
         Container source = storageContainer(level, pos);
         if (source == null || slot < 0 || slot >= source.getContainerSize() || amount <= 0) return false;
         ItemStack stack = source.getItem(slot);
@@ -767,15 +770,47 @@ public final class TravelerWorkInventory {
         }
     }
 
+    /** 炼金术师从储存箱（炼金箱）取出战斗用药水到随身物品栏（不占厨房标记，不会被当作原料退回）。 */
+    public boolean takePersonalFromStorage(BlockPos pos, int slot, ItemStack expected, int amount) {
+        if (profession() != Profession.ALCHEMIST) return false;
+        if (!(traveler.level() instanceof ServerLevel level) || !TravelerWorksites.canWork(traveler)
+                || !TravelerWorksites.containsBox(traveler, traveler.getBoundingBox())
+                || traveler.distanceToSqr(Vec3.atCenterOf(pos)) > 9.0) return false;
+        var view = TravelerWorksites.view(traveler);
+        if (view == null || !view.error().isEmpty() || !pos.equals(view.storage())) return false;
+        Container source = storageContainer(level, pos);
+        if (source == null || slot < 0 || slot >= source.getContainerSize() || amount <= 0) return false;
+        ItemStack stack = source.getItem(slot);
+        if (!ItemStack.isSameItemSameComponents(stack, expected) || stack.getCount() < amount
+                || !canFit(List.of(stack.copyWithCount(amount)))) return false;
+        reconcileCargo();
+        changing = true;
+        try {
+            ItemStack portion = source.removeItem(slot, amount);
+            ItemStack leftover = supplies().addItem(portion);
+            if (!leftover.isEmpty()) {
+                source.setItem(slot, leftover);
+                return false;
+            }
+            source.setChanged();
+            supplies().setChanged();
+            rememberSlots();
+            return true;
+        } finally {
+            changing = false;
+        }
+    }
+
     public StorageResult returnKitchen(BlockPos pos) {
         if (!(traveler.level() instanceof ServerLevel level) || !TravelerWorksites.canWork(traveler)
                 || !TravelerWorksites.containsBox(traveler, traveler.getBoundingBox())
                 || traveler.distanceToSqr(Vec3.atCenterOf(pos)) > 9.0) return StorageResult.UNAVAILABLE;
         var view = TravelerWorksites.view(traveler);
         if (view == null) return StorageResult.UNAVAILABLE;
-        if (!view.error().isEmpty() && profession() != Profession.BLACKSMITH) return StorageResult.UNAVAILABLE;
+        boolean alchemistOrSmith = profession() == Profession.BLACKSMITH || profession() == Profession.ALCHEMIST;
+        if (!view.error().isEmpty() && !alchemistOrSmith) return StorageResult.UNAVAILABLE;
         if (!view.settings().inputs().contains(pos)
-                && !(profession() == Profession.BLACKSMITH && view.storage().equals(pos))) return StorageResult.UNAVAILABLE;
+                && !(alchemistOrSmith && pos.equals(view.storage()))) return StorageResult.UNAVAILABLE;
         if (profession() == Profession.BLACKSMITH
                 && level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) return StorageResult.MISSING;
         Container container = storageContainer(level, pos);
@@ -1006,13 +1041,13 @@ public final class TravelerWorkInventory {
 
     public boolean needsTool() {
         return profession() != Profession.RANCHER && profession() != Profession.CHEF
-                && profession() != Profession.BLACKSMITH
+                && profession() != Profession.BLACKSMITH && profession() != Profession.ALCHEMIST
                 && !isWorkTool(traveler.getMainHandItem()) && findWorkTool(true) < 0;
     }
 
     public boolean needsReplacement() {
         if (profession() == Profession.FARMER || (profession() == Profession.RANCHER || profession() == Profession.CHEF)
-                || profession() == Profession.BLACKSMITH) {
+                || profession() == Profession.BLACKSMITH || profession() == Profession.ALCHEMIST) {
             return false;
         }
         ItemStack held = traveler.getMainHandItem();
@@ -1026,7 +1061,8 @@ public final class TravelerWorkInventory {
     public boolean equipForWork() {
         if (traveler.level().isClientSide) return false;
         if (profession() == Profession.BLACKSMITH) return equipHammer();
-        return (profession() == Profession.RANCHER || profession() == Profession.CHEF) || equipWorkTool(false);
+        return (profession() == Profession.RANCHER || profession() == Profession.CHEF
+                || profession() == Profession.ALCHEMIST) || equipWorkTool(false);
     }
 
     public void equipForCombat() {
@@ -1390,8 +1426,36 @@ public final class TravelerWorkInventory {
     }
 
     private int transferableCargo(int slot) {
+        if (profession() == Profession.ALCHEMIST) return alchemyTransferable(slot);
         return profession() == Profession.CHEF || profession() == Profession.BLACKSMITH
                 ? cargo[slot] : Math.min(cargo[slot], availableForPersonalUse(slot));
+    }
+
+    /**
+     * 炼金术师：战斗携带清单（alchemy.potions）目标数量内的喷溅药水受保护、留在随身；
+     * 玩家订单成品（alchemy.orders）与超出战斗清单目标的喷溅药水作为可回箱搬运位，存入炼金箱（储存箱）。
+     */
+    private int alchemyTransferable(int slot) {
+        int amount = cargo[slot];
+        if (amount <= 0) return 0;
+        ItemStack stack = supplies().getItem(slot);
+        if (!stack.is(net.minecraft.world.item.Items.SPLASH_POTION)) return amount;
+        ResourceLocation series = TravelerAlchemy.basePotionSeries(stack);
+        if (series == null) return amount;
+        var view = traveler.level() instanceof ServerLevel ? TravelerWorksites.view(traveler) : null;
+        if (view == null) return amount;
+        var rule = view.settings().alchemy().rule(series);
+        if (rule == null) return amount;
+        int before = 0;
+        for (int index = 0; index < slot; index++) {
+            ItemStack other = supplies().getItem(index);
+            if (other.is(net.minecraft.world.item.Items.SPLASH_POTION)
+                    && series.equals(TravelerAlchemy.basePotionSeries(other))) {
+                before += other.getCount();
+            }
+        }
+        int keep = Math.max(0, rule.target() - before);
+        return Math.max(0, amount - Math.min(keep, amount));
     }
 
     private int reservedInSlot(int slot) {
